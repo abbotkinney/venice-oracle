@@ -108,11 +108,11 @@ Use this ledger for consequential governance changes and verification milestones
 
 ## 2026-12-09 — Oracle 0.2 local assertion store and reverse lookup prototype
 - **Record / project:** Venice Oracle assertion and relationship registry.
-- **Change type:** Implemented on feature branch; automated verification pending.
+- **Change type:** Implemented on feature branch; automated verification passed.
 - **Branch:** runtime/oracle-0.2-assertion-store
 - **Changed paths:** prototypes/oracle_store/__init__.py; prototypes/oracle_store/store.py; prototypes/oracle_store/test_oracle_store.py; prototypes/oracle_store/README.md; groundwork/ASSERTION_STORE_0.2.md; README.md; .github/workflows/oracle-checks.yml.
 - **Implementation:** Local SQLite persistence for complete assertion envelopes; canonical SHA-256 content digest; immutable assertion ID with idempotent replay; typed IRI/literal terms; namespace/graph-scoped subject/object/predicate indexes; exact forward and reverse lookup; append-only lifecycle events; bounded breadth-first traversal.
 - **Safety boundary:** Recording is not truth, verification, or authorization. No signature validation, identity resolution, policy evaluation, HTTP API, federation, or live integration. Traversal limits are enforced by the library.
 - **Tests added:** 11 unit tests covering persistence, digest, idempotency, ID collision, term typing, forward/reverse lookup, lifecycle append-only behavior, validation failures, and traversal limits.
-- **CI:** Added a dedicated assertion-store test step alongside the existing Web4 adapter checks. Final CI result to be recorded after run completion.
+- **CI:** GitHub Actions run 48434626926 completed successfully on head eb3ffb9cd1c578dea4025b9b6f24ea0dabee83a8. Both jobs passed: python-prototypes (adapter tests, assertion-store tests, compileall) and governance-files. The assertion-store test step passed.
 - **Review / approval:** Independent review required under the active handoff. No merge or deployment implied by this entry.
