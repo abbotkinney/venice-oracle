@@ -12,6 +12,10 @@ Local-first SQLite-backed registry for assertion envelopes. This is the first ex
 - Provides exact forward lookup, reverse lookup (incoming edges), and bounded breadth-first traversal.
 - Uses local SQLite; file-backed stores use WAL and FULL synchronous mode.
 
+## Read-only WSGI API
+
+The companion oracle_api.py module exposes GET /health, GET /v1/assertions/{assertion_id}, and GET /v1/relationships/incoming. It is deliberately deny-by-default: the host must inject a trusted principal resolver and namespace authorizer. No request header is treated as identity. Writes are not exposed. The API is an embeddable WSGI application, not a deployed server.
+
 ## Limits
 This is not a production SRR, distributed consensus service, full RDF 1.1 implementation, signature verifier, identity provider, policy evaluator, authorization engine, or federation service. It does not authenticate reporters or authority references. Recording means only that the local registry stored the submitted claim. No blank nodes, SPARQL, inference, entailment, global trust scoring, or implicit predicate-local-name matching.
 
