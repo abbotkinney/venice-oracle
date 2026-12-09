@@ -19,11 +19,13 @@ Use this ledger for consequential governance changes and verification milestones
 
 ## 2026-12-09 — Oracle 0.1.1 foundation prepared
 - **Record / project:** Venice Oracle
-- **Change type:** Implemented on feature branch; PR/review pending
+- **Change type:** Implemented on feature branch; draft PR opened.
 - **Branch:** governance/oracle-0.1.1
-- **Changed paths:** AI handoff, system-of-record policy, project registry, decision log, agent capability assessment, resource/MCP registry, verification ledger.
-- **Checks performed:** Repository visibility and base branch inspected; content reviewed during authoring.
-- **Results:** Automated Markdown lint/schema tests not run.
+- **PR:** https://github.com/abbotkinney/venice-oracle/pull/1
+- **Head commit:** 32a5fad066e3d239c645fa8d34bcb779d6207ef2
+- **Changed paths:** README; AI handoff; system-of-record policy; project registry; decision log; agent capability assessment; resource/MCP registry; this verification ledger.
+- **Checks performed:** Repository visibility and base branch inspected; PR changed-file list fetched and confirmed eight paths; PR metadata fetched.
+- **Results:** PR is open, draft, unmerged, and reported mergeable by GitHub. Automated Markdown lint/schema tests were not run.
 - **Independent review:** Not completed.
 - **Approval:** Owner ratification pending.
 - **Limitations:** No API, database, dashboard, live service, or external MCP resource implemented or approved.
