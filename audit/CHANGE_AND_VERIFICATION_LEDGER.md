@@ -93,3 +93,14 @@ Use this ledger for consequential governance changes and verification milestones
 - **Independent review:** No review submissions or review threads recorded at this check. Do not self-approve or bypass the independent review gate.
 - **Approval:** Owner explicitly authorized implementation and requested eventual merge. No deployment authorization inferred.
 - **Limitations / follow-up:** The wireframes and roadmap are design groundwork, not a deployed dashboard or runtime. Adapter tests do not establish live Web4 interoperability, cryptographic verification, or production authorization. Obtain independent review, address findings, rerun checks, then merge if approved. No deployment performed.
+
+
+## 2026-12-09 — One-time owner exception and merge authorization for PR #1
+- **Record / project:** Venice Oracle 0.1.1 foundation.
+- **Change type:** Owner-authorized approval exception; merge attempt follows recorded decision.
+- **Authority:** AbbotKinney, repository owner, explicitly authorized this one-time exception and requested that work proceed.
+- **Scope:** PR #1, governance/oracle-0.1.1, exact pre-exception head 1f0070b5daad79ec8804bff768f062981b19d51a.
+- **Independent review:** Not completed; no formal review submissions were present. This is recorded as an owner exception, not independent review.
+- **Checks:** GitHub Actions run 48432059374 succeeded; both python-prototypes and governance-files jobs passed. GitHub reported mergeable=true. PR was open, non-draft, 24 changed files, 2,083 additions, 1 deletion.
+- **Risk controls:** Exception applies only to this PR and exact head. Future PRs retain independent review. No deployment, DNS, firewall, VPN, or live network changes are authorized.
+- **Status:** Merge pending verification of this exception commit and the resulting CI/head state.
