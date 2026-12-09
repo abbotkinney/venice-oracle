@@ -18,6 +18,10 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 10. [Resource and MCP Registry](registry/RESOURCES_AND_MCP.md)
 11. [Change and Verification Ledger](audit/CHANGE_AND_VERIFICATION_LEDGER.md)
 
+12. [Oracle Operating Model](governance/ORACLE_OPERATING_MODEL.md)
+13. [Main Oracle Workspace Wireframe](wireframes/MAIN_ORACLE_WORKSPACE.md)
+14. [Oracle Groundwork and Proposals](groundwork/README.md)
+
 ## Operating model
 Project repositories remain authoritative for their own code. Designated protocol repositories remain authoritative for protocol specifications. Oracle indexes and governs cross-project records; it is not a required runtime dependency for local Venice network services.
 
