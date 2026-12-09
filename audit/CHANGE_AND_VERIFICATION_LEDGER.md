@@ -46,3 +46,15 @@ Use this ledger for consequential governance changes and verification milestones
 - **Independent review:** Pending.
 - **Approval:** Owner ratification pending; contracts remain proposed and do not authorize production privileges or protocol changes.
 - **Limitations / follow-up:** Review canonical JSON profile, issuer/key model, policy versioning, offline revocation semantics, and schema fixtures before implementation. No runtime service, cryptographic verifier, or token issuer implemented.
+
+## 2026-12-09 — Restore authoritative v0.1.1 source policies
+- **Record / project:** Venice Oracle; imported AI client handoff and System of Record policy.
+- **Change type:** Implemented on the existing feature branch; independent review pending.
+- **Source documents:** Library exports `HANDOFF_FOR_AI_CLIENTS_v0.1.1.md` and `SYSTEM_OF_RECORD_v0.1.1.md`, both dated 2026-12-09, version 0.1.1.
+- **Changed paths:** `governance/HANDOFF_FOR_AI_CLIENTS.md`, `governance/SYSTEM_OF_RECORD.md`, `README.md`, `audit/CHANGE_AND_VERIFICATION_LEDGER.md`.
+- **Changes:** Replaced abbreviated rewrites with the complete source policy text; restored the source statuses `Active handoff` and `Active policy`; preserved the AI implementation/delivery rules, approval boundaries, dated-priority rule, canonical-record workflow, security visibility classes, proposed API contract, and offline synchronization model. Clarified that Oracle-specific additions remain proposed.
+- **Source comparison:** The two GitHub policy files were fetched after update and visually checked against the complete materialized Library source documents; their complete contents and headings match.
+- **Checks performed:** GitHub contents API writes succeeded; post-write fetch returned the expected complete documents and updated blob SHAs. Automated Markdown lint/schema tests not run.
+- **Independent review:** Pending; no review submissions are currently recorded on PR #1.
+- **Approval:** Owner authorized correction and requested merge; merge remains gated on the independent review required by the handoff.
+- **Limitations / follow-up:** Re-fetch the full PR diff, run available checks, obtain independent review, then merge only if approved and mergeable. No deployment performed.
