@@ -80,3 +80,16 @@ Use this ledger for consequential governance changes and verification milestones
 - **Approval:** Owner ratification pending. No Web4 dependency adopted; no production integration or deployment authorized.
 - **PR state at final check:** PR #1 is open, draft, and unmerged. GitHub currently reports `mergeable=false`; branch comparison shows 26 commits ahead and 0 behind `main`. The mergeability flag has not been diagnosed; do not merge until independently reviewed and that state is understood.
 - **Limitations / follow-up:** The local test run used the committed adapter and test logic in an isolated standard-library harness; GitHub Actions/CI and live Web4 evaluator interoperability were not tested. Pin upstream Web4 commit/package versions and review licensing before any code dependency or interoperability claim.
+
+
+## 2026-12-09 — Consolidated Oracle operating model, wireframes and groundwork
+- **Record / project:** Venice Oracle foundation.
+- **Change type:** Implemented on the single integration branch; CI verified; independent review pending.
+- **Branch / PR:** `governance/oracle-0.1.1` → PR #1.
+- **Changed paths added:** `.github/workflows/oracle-checks.yml`; `governance/ORACLE_OPERATING_MODEL.md`; `wireframes/README.md`; `wireframes/MAIN_ORACLE_WORKSPACE.md`; `wireframes/SYSTEM_FLOW.md`; `groundwork/README.md`; `groundwork/ORACLE_VISION_AND_RESEARCH_MAP.md`; `groundwork/FEDERATION_AND_GOVERNANCE.md`; `groundwork/EVIDENCE_AND_MODEL_EVALUATION.md`; `groundwork/ROADMAP.md`; plus README navigation.
+- **Design decisions:** One integration branch; fast/local plane remains independent of Oracle; governance and federation are separate; Web4 concepts are selectively mapped rather than adopted wholesale; no global trust score; uncertainty, disagreement, freshness, provenance, and correction history are first-class; proposals remain visibly non-ratified.
+- **Checks performed:** GitHub Actions PR run 48431962616 completed successfully. Both jobs passed: required governance files present; Python adapter unit tests and compileall. The same 10 adapter tests were also run in a local isolated Python 3.12-compatible environment and passed.
+- **Repository state:** PR contains 24 changed paths, 38 commits ahead and 0 behind main; GitHub reports mergeable=true at this check. No other open PRs were returned by the repository-scoped search.
+- **Independent review:** No review submissions or review threads recorded at this check. Do not self-approve or bypass the independent review gate.
+- **Approval:** Owner explicitly authorized implementation and requested eventual merge. No deployment authorization inferred.
+- **Limitations / follow-up:** The wireframes and roadmap are design groundwork, not a deployed dashboard or runtime. Adapter tests do not establish live Web4 interoperability, cryptographic verification, or production authorization. Obtain independent review, address findings, rerun checks, then merge if approved. No deployment performed.
