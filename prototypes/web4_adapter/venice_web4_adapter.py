@@ -39,6 +39,11 @@ def map_oracle_record_to_r6(
         raise RecordError("missing request fields: " + ", ".join(missing))
     if not isinstance(request["resource_scope"], list) or not isinstance(request["audience"], list):
         raise RecordError("resource_scope and audience must be arrays")
+
+    required_policy = ("policy_id", "policy_version", "policy_digest")
+    missing_policy = [key for key in required_policy if not policy.get(key)]
+    if missing_policy:
+        raise RecordError("missing policy fields: " + ", ".join(missing_policy))
     if not context.effective_role:
         raise RecordError("trusted effective_role is required; requester labels are not authority")
 
@@ -51,9 +56,9 @@ def map_oracle_record_to_r6(
             "purpose": request.get("purpose"),
             "requested_at": request.get("requested_at"),
             "audience": list(request["audience"]),
-            "policy_id": policy.get("policy_id"),
-            "policy_version": policy.get("policy_version"),
-            "policy_digest": policy.get("policy_digest"),
+            "policy_id": policy["policy_id"],
+            "policy_version": policy["policy_version"],
+            "policy_digest": policy["policy_digest"],
             "role_evidence_ref": context.role_evidence_ref,
         },
         "resource": {
