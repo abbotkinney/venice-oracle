@@ -74,8 +74,8 @@ Use this ledger for consequential governance changes and verification milestones
   - audit/CHANGE_AND_VERIFICATION_LEDGER.md
 - **Changes:** Recorded selective Web4 integration posture; separated fast machine plane from governance/identity/repair plane; documented authority, node tiering, SRR/MRH/L-Web boundaries, default-Allow hazard, licensing/maturity checks, repair workflow, and adoption gates. Added a dependency-free Python adapter mapping Oracle Governance Decision Records to an R6-shaped request and normalizing policy results.
 - **Adapter safeguards:** Trusted role context is required; requester_type is not authority; unmatched consequential Allow defers; low-risk unmatched Allow requires an explicit allowlist; Deny is preserved; Warn/Escalate defer; no production capability is issued and no cryptographic verification is claimed.
-- **Checks performed:** Source files committed through GitHub contents API. Automated test execution and CI have not yet been run in this ledger update.
-- **Results:** Files committed; runtime verification pending.
+- **Checks performed:** Fetched the committed adapter and test sources from the feature branch; executed the same source and test suite in an isolated temporary directory with Python's standard-library unittest runner. Ten tests passed, including mapping, trusted-role enforcement, policy provenance validation, Deny/Warn/Escalate handling, default-Allow guard, and explicit low-risk allowlisting. GitHub branch file list confirms all six changed paths in this milestone are present.
+- **Results:** 10/10 local adapter tests passed. This does not test a live Web4 evaluator, cryptographic verification, or GitHub Actions/CI.
 - **Independent review:** Pending.
 - **Approval:** Owner ratification pending. No Web4 dependency adopted; no production integration or deployment authorized.
 - **Limitations / follow-up:** Run `python -m unittest -v` from `prototypes/web4_adapter`; inspect final PR diff and CI; pin upstream Web4 commit/package versions and review licensing before any code dependency or interoperability claim.
