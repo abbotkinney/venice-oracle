@@ -58,3 +58,24 @@ Use this ledger for consequential governance changes and verification milestones
 - **Independent review:** Pending; no review submissions are currently recorded on PR #1.
 - **Approval:** Owner authorized correction and requested merge; merge remains gated on the independent review required by the handoff.
 - **Limitations / follow-up:** Re-fetch the full PR diff, run available checks, obtain independent review, then merge only if approved and mergeable. No deployment performed.
+
+
+## 2026-12-09 — Web4 integration assessment and R6 adapter prototype
+- **Record / project:** Venice Oracle Web4 integration evaluation.
+- **Change type:** Assessment and experimental prototype implemented on the existing feature branch.
+- **Branch:** governance/oracle-0.1.1
+- **PR:** https://github.com/abbotkinney/venice-oracle/pull/1
+- **Changed paths:**
+  - governance/WEB4_INTEGRATION_ASSESSMENT.md
+  - prototypes/web4_adapter/venice_web4_adapter.py
+  - prototypes/web4_adapter/test_venice_web4_adapter.py
+  - prototypes/web4_adapter/README.md
+  - README.md
+  - audit/CHANGE_AND_VERIFICATION_LEDGER.md
+- **Changes:** Recorded selective Web4 integration posture; separated fast machine plane from governance/identity/repair plane; documented authority, node tiering, SRR/MRH/L-Web boundaries, default-Allow hazard, licensing/maturity checks, repair workflow, and adoption gates. Added a dependency-free Python adapter mapping Oracle Governance Decision Records to an R6-shaped request and normalizing policy results.
+- **Adapter safeguards:** Trusted role context is required; requester_type is not authority; unmatched consequential Allow defers; low-risk unmatched Allow requires an explicit allowlist; Deny is preserved; Warn/Escalate defer; no production capability is issued and no cryptographic verification is claimed.
+- **Checks performed:** Source files committed through GitHub contents API. Automated test execution and CI have not yet been run in this ledger update.
+- **Results:** Files committed; runtime verification pending.
+- **Independent review:** Pending.
+- **Approval:** Owner ratification pending. No Web4 dependency adopted; no production integration or deployment authorized.
+- **Limitations / follow-up:** Run `python -m unittest -v` from `prototypes/web4_adapter`; inspect final PR diff and CI; pin upstream Web4 commit/package versions and review licensing before any code dependency or interoperability claim.
