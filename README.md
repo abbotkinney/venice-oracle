@@ -21,12 +21,14 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 12. [Oracle Operating Model](governance/ORACLE_OPERATING_MODEL.md)
 13. [Main Oracle Workspace Wireframe](wireframes/MAIN_ORACLE_WORKSPACE.md)
 14. [Oracle Groundwork and Proposals](groundwork/README.md)
+15. [Oracle 0.2 Assertion Store Prototype](prototypes/oracle_store/README.md)
+16. [Assertion Store 0.2 Groundwork](groundwork/ASSERTION_STORE_0.2.md)
 
 ## Operating model
 Project repositories remain authoritative for their own code. Designated protocol repositories remain authoritative for protocol specifications. Oracle indexes and governs cross-project records; it is not a required runtime dependency for local Venice network services.
 
 ## Scope
-This repository contains governance documentation, registries, and an experimental local Web4 R6 mapping prototype. The prototype is a dependency-free test harness; it is not a production policy service, cryptographic verifier, capability issuer, database, API, dashboard, agent runner, external MCP connection, or deployed integration.
+This repository contains governance documentation, registries, and an experimental local Web4 R6 mapping prototype. The Web4 adapter remains a dependency-free test harness. The new Oracle 0.2 assertion store is an experimental local SQLite prototype with indexed typed-triple lookups; neither prototype is a production policy service, cryptographic verifier, capability issuer, network API, dashboard, agent runner, external MCP connection, or deployed integration.
 
 ## Authority and status
 The imported Venice Project AI Client Handoff v0.1.1 and System of Record Rules v0.1.1 retain their source-document status as Active handoff and Active policy. Oracle-specific governance additions and the Web4 integration assessment remain proposed until ratified by the project owner. The adapter prototype does not change that status or authorize production privileges or protocol changes.
