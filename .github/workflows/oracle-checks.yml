@@ -20,6 +20,9 @@ jobs:
       - name: Run adapter unit tests
         working-directory: prototypes/web4_adapter
         run: python -m unittest -v
+      - name: Run assertion store tests
+        working-directory: prototypes/oracle_store
+        run: python -m unittest -v
       - name: Compile Python sources
         run: python -m compileall -q prototypes
   governance-files:
