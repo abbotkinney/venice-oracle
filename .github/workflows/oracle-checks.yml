@@ -1,0 +1,40 @@
+name: Oracle foundation checks
+
+on:
+  push:
+    branches: ["main", "governance/oracle-0.1.1"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  python-prototypes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run adapter unit tests
+        working-directory: prototypes/web4_adapter
+        run: python -m unittest -v
+      - name: Compile Python sources
+        run: python -m compileall -q prototypes
+  governance-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required foundation files
+        run: |
+          test -s README.md
+          test -s governance/HANDOFF_FOR_AI_CLIENTS.md
+          test -s governance/SYSTEM_OF_RECORD.md
+          test -s governance/ORACLE_OPERATING_MODEL.md
+          test -s wireframes/MAIN_ORACLE_WORKSPACE.md
+          test -s wireframes/SYSTEM_FLOW.md
+          test -s groundwork/ORACLE_VISION_AND_RESEARCH_MAP.md
+          test -s groundwork/FEDERATION_AND_GOVERNANCE.md
+          test -s groundwork/EVIDENCE_AND_MODEL_EVALUATION.md
+          test -s groundwork/ROADMAP.md
