@@ -22,4 +22,4 @@ Project repositories remain authoritative for their own code. Designated protoco
 ## Scope
 This initial foundation is documentation and registries only. It does not implement or authorize a database, API, dashboard, agent runner, external MCP connection, or production integration.
 
-All governance documents are proposals until ratified by the project owner. Never commit secrets or sensitive credentials.
+The imported Venice Project AI Client Handoff v0.1.1 and System of Record Rules v0.1.1 retain their source-document status as Active handoff and Active policy. Oracle-specific governance additions in this repository remain proposed until ratified by the project owner. Never commit secrets or sensitive credentials.
