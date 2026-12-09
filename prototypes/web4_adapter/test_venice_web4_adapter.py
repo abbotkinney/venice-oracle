@@ -46,73 +46,50 @@ class AdapterTests(unittest.TestCase):
 
     def test_does_not_trust_requester_type_as_role(self):
         with self.assertRaises(RecordError):
-            map_oracle_record_to_r6(
-                sample_record(),
-                PolicyContext(None, None, consequential=True),
-            )
+            map_oracle_record_to_r6(sample_record(), PolicyContext(None, None, consequential=True))
 
     def test_explicit_deny_is_preserved(self):
-        result = evaluate_oracle_record(
-            sample_record(), self.context,
-            lambda _: {"decision": "Deny", "winning_norm": "repair-deny"},
-        )
+        result = evaluate_oracle_record(sample_record(), self.context, lambda _: {"decision": "Deny", "winning_norm": "repair-deny"})
         self.assertEqual(result["outcome"], "deny")
         self.assertFalse(result["execution_capability_issued"])
 
     def test_unmatched_default_allow_defers_for_consequential_action(self):
-        result = evaluate_oracle_record(
-            sample_record(), self.context,
-            lambda _: {"decision": "Allow", "winning_norm": None},
-        )
+        result = evaluate_oracle_record(sample_record(), self.context, lambda _: {"decision": "Allow", "winning_norm": None})
         self.assertEqual(result["outcome"], "defer")
         self.assertEqual(result["reason_code"], "NO_MATCHING_POLICY_NORM")
 
     def test_matched_allow_can_become_decision_permit_not_capability(self):
-        result = evaluate_oracle_record(
-            sample_record(), self.context,
-            lambda _: {"decision": "Allow", "winning_norm": "repair-derived-index"},
-        )
+        result = evaluate_oracle_record(sample_record(), self.context, lambda _: {"decision": "Allow", "winning_norm": "repair-derived-index"})
         self.assertEqual(result["outcome"], "permit")
         self.assertFalse(result["execution_capability_issued"])
 
     def test_warn_and_escalate_never_grant(self):
         for decision in ("Warn", "Escalate"):
-            result = evaluate_oracle_record(
-                sample_record(), self.context,
-                lambda _, d=decision: {"decision": d, "escalation": "supervisor"},
-            )
+            result = evaluate_oracle_record(sample_record(), self.context, lambda _, d=decision: {"decision": d, "escalation": "supervisor"})
             self.assertEqual(result["outcome"], "defer")
 
     def test_open_low_risk_requires_explicit_allowlist(self):
         record = sample_record()
         record["request"]["operation"] = "discovery.read.public"
-        context = PolicyContext(
-            effective_role="community.reader",
-            role_evidence_ref="urn:venice:evidence:role-binding-2",
-            consequential=False,
-            open_operation_classes=frozenset({"discovery.read.public"}),
-        )
-        result = evaluate_oracle_record(
-            record, context, lambda _: {"decision": "Allow", "winning_norm": None}
-        )
+        context = PolicyContext("community.reader", "urn:venice:evidence:role-binding-2", False, frozenset({"discovery.read.public"}))
+        result = evaluate_oracle_record(record, context, lambda _: {"decision": "Allow", "winning_norm": None})
         self.assertEqual(result["outcome"], "permit")
         self.assertEqual(result["reason_code"], "EXPLICIT_OPEN_OPERATION")
 
     def test_unlisted_unmatched_allow_defers(self):
-        context = PolicyContext(
-            effective_role="community.reader",
-            role_evidence_ref="urn:venice:evidence:role-binding-2",
-            consequential=False,
-        )
-        result = evaluate_oracle_record(
-            sample_record(), context,
-            lambda _: {"decision": "Allow", "winning_norm": None},
-        )
+        context = PolicyContext("community.reader", "urn:venice:evidence:role-binding-2", False)
+        result = evaluate_oracle_record(sample_record(), context, lambda _: {"decision": "Allow", "winning_norm": None})
         self.assertEqual(result["outcome"], "defer")
 
     def test_missing_required_request_field_rejected(self):
         record = sample_record()
         del record["request"]["audience"]
+        with self.assertRaises(RecordError):
+            map_oracle_record_to_r6(record, self.context)
+
+    def test_missing_policy_provenance_rejected(self):
+        record = sample_record()
+        del record["policy"]["policy_digest"]
         with self.assertRaises(RecordError):
             map_oracle_record_to_r6(record, self.context)
 
