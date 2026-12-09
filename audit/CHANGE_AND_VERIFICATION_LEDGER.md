@@ -78,4 +78,5 @@ Use this ledger for consequential governance changes and verification milestones
 - **Results:** 10/10 local adapter tests passed. This does not test a live Web4 evaluator, cryptographic verification, or GitHub Actions/CI.
 - **Independent review:** Pending.
 - **Approval:** Owner ratification pending. No Web4 dependency adopted; no production integration or deployment authorized.
-- **Limitations / follow-up:** Run `python -m unittest -v` from `prototypes/web4_adapter`; inspect final PR diff and CI; pin upstream Web4 commit/package versions and review licensing before any code dependency or interoperability claim.
+- **PR state at final check:** PR #1 is open, draft, and unmerged. GitHub currently reports `mergeable=false`; branch comparison shows 26 commits ahead and 0 behind `main`. The mergeability flag has not been diagnosed; do not merge until independently reviewed and that state is understood.
+- **Limitations / follow-up:** The local test run used the committed adapter and test logic in an isolated standard-library harness; GitHub Actions/CI and live Web4 evaluator interoperability were not tested. Pin upstream Web4 commit/package versions and review licensing before any code dependency or interoperability claim.
