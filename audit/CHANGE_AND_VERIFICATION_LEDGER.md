@@ -1,0 +1,106 @@
+# Change and Verification Ledger
+
+**Status:** PROPOSED — NOT RATIFIED  
+**Updated:** 2026-12-09
+
+Use this ledger for consequential governance changes and verification milestones. Git commits and PRs remain the detailed implementation record.
+
+## Entry template
+### YYYY-MM-DD — Short description
+- **Record / project:**
+- **Change type:** proposed | implemented | reviewed | merged | deployed | verified
+- **Source / commit / PR:**
+- **Changed paths:**
+- **Checks performed:**
+- **Results:** passed | failed | not run
+- **Independent review:**
+- **Approval:**
+- **Limitations / follow-up:**
+
+## 2026-12-09 — Oracle 0.1.1 foundation prepared
+- **Record / project:** Venice Oracle
+- **Change type:** Implemented on feature branch; draft PR opened.
+- **Branch:** governance/oracle-0.1.1
+- **PR:** https://github.com/abbotkinney/venice-oracle/pull/1
+- **Head commit at foundation entry:** 32a5fad066e3d239c645fa8d34bcb779d6207ef2
+- **Changed paths:** README; AI handoff; system-of-record policy; project registry; decision log; agent capability assessment; resource/MCP registry; this verification ledger.
+- **Checks performed:** Repository visibility and base branch inspected; PR changed-file list fetched and confirmed eight paths; PR metadata fetched.
+- **Results:** PR was open, draft, unmerged, and reported mergeable at the time of inspection. Automated Markdown lint/schema tests were not run.
+- **Independent review:** Not completed at foundation entry.
+- **Approval:** Owner ratification pending.
+- **Limitations:** No API, database, dashboard, live service, or external MCP resource implemented or approved.
+
+## 2026-12-09 — Assertion and governance decision contracts added
+- **Record / project:** Venice Oracle governance contracts
+- **Change type:** Implemented as proposed documentation on the existing feature branch.
+- **Branch:** governance/oracle-0.1.1
+- **PR:** https://github.com/abbotkinney/venice-oracle/pull/1
+- **Changed paths:**
+  - governance/ASSERTION_ENVELOPE.md
+  - governance/GOVERNANCE_DECISION_RECORD.md
+  - README.md
+  - audit/CHANGE_AND_VERIFICATION_LEDGER.md
+- **Contract commit SHAs:** 1e39c8ac9ce2d86d0d7b8bd8c807f7a80e87eeb7; 9d2a47a75e095099427a1d5e5478fbedae4e7d1d
+- **Checks performed:** Confirmed both new files were created on the feature branch; fetched current README and ledger before sequential updates. Final PR changed-file list and CI have not yet been rechecked.
+- **Results:** Documentation changes committed; automated Markdown/schema tests not run.
+- **Independent review:** Pending.
+- **Approval:** Owner ratification pending; contracts remain proposed and do not authorize production privileges or protocol changes.
+- **Limitations / follow-up:** Review canonical JSON profile, issuer/key model, policy versioning, offline revocation semantics, and schema fixtures before implementation. No runtime service, cryptographic verifier, or token issuer implemented.
+
+## 2026-12-09 — Restore authoritative v0.1.1 source policies
+- **Record / project:** Venice Oracle; imported AI client handoff and System of Record policy.
+- **Change type:** Implemented on the existing feature branch; independent review pending.
+- **Source documents:** Library exports `HANDOFF_FOR_AI_CLIENTS_v0.1.1.md` and `SYSTEM_OF_RECORD_v0.1.1.md`, both dated 2026-12-09, version 0.1.1.
+- **Changed paths:** `governance/HANDOFF_FOR_AI_CLIENTS.md`, `governance/SYSTEM_OF_RECORD.md`, `README.md`, `audit/CHANGE_AND_VERIFICATION_LEDGER.md`.
+- **Changes:** Replaced abbreviated rewrites with the complete source policy text; restored the source statuses `Active handoff` and `Active policy`; preserved the AI implementation/delivery rules, approval boundaries, dated-priority rule, canonical-record workflow, security visibility classes, proposed API contract, and offline synchronization model. Clarified that Oracle-specific additions remain proposed.
+- **Source comparison:** The two GitHub policy files were fetched after update and visually checked against the complete materialized Library source documents; their complete contents and headings match.
+- **Checks performed:** GitHub contents API writes succeeded; post-write fetch returned the expected complete documents and updated blob SHAs. Automated Markdown lint/schema tests not run.
+- **Independent review:** Pending; no review submissions are currently recorded on PR #1.
+- **Approval:** Owner authorized correction and requested merge; merge remains gated on the independent review required by the handoff.
+- **Limitations / follow-up:** Re-fetch the full PR diff, run available checks, obtain independent review, then merge only if approved and mergeable. No deployment performed.
+
+
+## 2026-12-09 — Web4 integration assessment and R6 adapter prototype
+- **Record / project:** Venice Oracle Web4 integration evaluation.
+- **Change type:** Assessment and experimental prototype implemented on the existing feature branch.
+- **Branch:** governance/oracle-0.1.1
+- **PR:** https://github.com/abbotkinney/venice-oracle/pull/1
+- **Changed paths:**
+  - governance/WEB4_INTEGRATION_ASSESSMENT.md
+  - prototypes/web4_adapter/venice_web4_adapter.py
+  - prototypes/web4_adapter/test_venice_web4_adapter.py
+  - prototypes/web4_adapter/README.md
+  - README.md
+  - audit/CHANGE_AND_VERIFICATION_LEDGER.md
+- **Changes:** Recorded selective Web4 integration posture; separated fast machine plane from governance/identity/repair plane; documented authority, node tiering, SRR/MRH/L-Web boundaries, default-Allow hazard, licensing/maturity checks, repair workflow, and adoption gates. Added a dependency-free Python adapter mapping Oracle Governance Decision Records to an R6-shaped request and normalizing policy results.
+- **Adapter safeguards:** Trusted role context is required; requester_type is not authority; unmatched consequential Allow defers; low-risk unmatched Allow requires an explicit allowlist; Deny is preserved; Warn/Escalate defer; no production capability is issued and no cryptographic verification is claimed.
+- **Checks performed:** Fetched the committed adapter and test sources from the feature branch; executed the same source and test suite in an isolated temporary directory with Python's standard-library unittest runner. Ten tests passed, including mapping, trusted-role enforcement, policy provenance validation, Deny/Warn/Escalate handling, default-Allow guard, and explicit low-risk allowlisting. GitHub branch file list confirms all six changed paths in this milestone are present.
+- **Results:** 10/10 local adapter tests passed. This does not test a live Web4 evaluator, cryptographic verification, or GitHub Actions/CI.
+- **Independent review:** Pending.
+- **Approval:** Owner ratification pending. No Web4 dependency adopted; no production integration or deployment authorized.
+- **PR state at final check:** PR #1 is open, draft, and unmerged. GitHub currently reports `mergeable=false`; branch comparison shows 26 commits ahead and 0 behind `main`. The mergeability flag has not been diagnosed; do not merge until independently reviewed and that state is understood.
+- **Limitations / follow-up:** The local test run used the committed adapter and test logic in an isolated standard-library harness; GitHub Actions/CI and live Web4 evaluator interoperability were not tested. Pin upstream Web4 commit/package versions and review licensing before any code dependency or interoperability claim.
+
+
+## 2026-12-09 — Consolidated Oracle operating model, wireframes and groundwork
+- **Record / project:** Venice Oracle foundation.
+- **Change type:** Implemented on the single integration branch; CI verified; independent review pending.
+- **Branch / PR:** `governance/oracle-0.1.1` → PR #1.
+- **Changed paths added:** `.github/workflows/oracle-checks.yml`; `governance/ORACLE_OPERATING_MODEL.md`; `wireframes/README.md`; `wireframes/MAIN_ORACLE_WORKSPACE.md`; `wireframes/SYSTEM_FLOW.md`; `groundwork/README.md`; `groundwork/ORACLE_VISION_AND_RESEARCH_MAP.md`; `groundwork/FEDERATION_AND_GOVERNANCE.md`; `groundwork/EVIDENCE_AND_MODEL_EVALUATION.md`; `groundwork/ROADMAP.md`; plus README navigation.
+- **Design decisions:** One integration branch; fast/local plane remains independent of Oracle; governance and federation are separate; Web4 concepts are selectively mapped rather than adopted wholesale; no global trust score; uncertainty, disagreement, freshness, provenance, and correction history are first-class; proposals remain visibly non-ratified.
+- **Checks performed:** GitHub Actions PR run 48431962616 completed successfully. Both jobs passed: required governance files present; Python adapter unit tests and compileall. The same 10 adapter tests were also run in a local isolated Python 3.12-compatible environment and passed.
+- **Repository state:** PR contains 24 changed paths, 38 commits ahead and 0 behind main; GitHub reports mergeable=true at this check. No other open PRs were returned by the repository-scoped search.
+- **Independent review:** No review submissions or review threads recorded at this check. Do not self-approve or bypass the independent review gate.
+- **Approval:** Owner explicitly authorized implementation and requested eventual merge. No deployment authorization inferred.
+- **Limitations / follow-up:** The wireframes and roadmap are design groundwork, not a deployed dashboard or runtime. Adapter tests do not establish live Web4 interoperability, cryptographic verification, or production authorization. Obtain independent review, address findings, rerun checks, then merge if approved. No deployment performed.
+
+
+## 2026-12-09 — One-time owner exception and merge authorization for PR #1
+- **Record / project:** Venice Oracle 0.1.1 foundation.
+- **Change type:** Owner-authorized approval exception; merge attempt follows recorded decision.
+- **Authority:** AbbotKinney, repository owner, explicitly authorized this one-time exception and requested that work proceed.
+- **Scope:** PR #1, governance/oracle-0.1.1, exact pre-exception head 1f0070b5daad79ec8804bff768f062981b19d51a.
+- **Independent review:** Not completed; no formal review submissions were present. This is recorded as an owner exception, not independent review.
+- **Checks:** GitHub Actions run 48432059374 succeeded; both python-prototypes and governance-files jobs passed. GitHub reported mergeable=true. PR was open, non-draft, 24 changed files, 2,083 additions, 1 deletion.
+- **Risk controls:** Exception applies only to this PR and exact head. Future PRs retain independent review. No deployment, DNS, firewall, VPN, or live network changes are authorized.
+- **Status:** Merge pending verification of this exception commit and the resulting CI/head state.
