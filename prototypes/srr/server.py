@@ -58,6 +58,8 @@ def main():
     parser.add_argument("--host",default="127.0.0.1")
     parser.add_argument("--port",type=int,default=8765)
     args=parser.parse_args()
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        parser.error("SRR API binds to loopback only; use an authenticated TLS reverse proxy for remote access")
     registry=SQLiteSrrRegistry(args.db)
     server=ThreadingHTTPServer((args.host,args.port),make_handler(registry))
     try: server.serve_forever()
