@@ -4,7 +4,10 @@ import json
 import sqlite3
 import threading
 from pathlib import Path
-from .semantic_relationship_registry import Assertion, LifecycleEvent, Provenance, RegistryError, Term
+try:
+    from .semantic_relationship_registry import Assertion, LifecycleEvent, Provenance, RegistryError, Term
+except ImportError:  # direct execution from this prototype directory
+    from semantic_relationship_registry import Assertion, LifecycleEvent, Provenance, RegistryError, Term
 
 
 SCHEMA = """
@@ -39,6 +42,14 @@ CREATE INDEX IF NOT EXISTS idx_srr_subject ON assertions(subject_value);
 CREATE INDEX IF NOT EXISTS idx_srr_object ON assertions(object_kind,object_value,object_datatype,object_language);
 CREATE INDEX IF NOT EXISTS idx_srr_predicate ON assertions(predicate_value);
 CREATE INDEX IF NOT EXISTS idx_srr_lifecycle ON assertion_lifecycle(status,assertion_id);
+CREATE TRIGGER IF NOT EXISTS trg_srr_assertions_no_update BEFORE UPDATE ON assertions
+BEGIN SELECT RAISE(ABORT,'SRR assertions are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS trg_srr_assertions_no_delete BEFORE DELETE ON assertions
+BEGIN SELECT RAISE(ABORT,'SRR assertions are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS trg_srr_events_no_update BEFORE UPDATE ON lifecycle_events
+BEGIN SELECT RAISE(ABORT,'SRR lifecycle events are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS trg_srr_events_no_delete BEFORE DELETE ON lifecycle_events
+BEGIN SELECT RAISE(ABORT,'SRR lifecycle events are append-only'); END;
 """
 
 
@@ -55,6 +66,7 @@ class SQLiteSrrRegistry:
         self._db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute("PRAGMA busy_timeout=3000")
         self._db.executescript(SCHEMA)
 
