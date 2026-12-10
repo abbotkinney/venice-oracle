@@ -9,11 +9,10 @@ def canonical(value: Any) -> str:
 
 class EvidenceStore:
     def __init__(self, path: str | Path):
-        self.path = str(path)
-        if self.path != ":memory:": Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys=ON")
+        self.path=str(path)
+        if self.path != ":memory:": Path(self.path).parent.mkdir(parents=True,exist_ok=True)
+        self.db=sqlite3.connect(self.path)
+        self.db.row_factory=sqlite3.Row
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS evidence (
           evidence_id TEXT PRIMARY KEY, resource_id TEXT NOT NULL,
@@ -25,15 +24,18 @@ class EvidenceStore:
         """)
         self.db.commit()
 
-    def append(self, *, resource_id: str, observation: dict[str, Any], actor: str, authority_id: str) -> str:
-        now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-        payload = {"resource_id": resource_id, "status": "draft", "observation": observation,
-                   "actor": actor, "authority_id": authority_id, "created_at": now}
-        digest = hashlib.sha256(canonical(payload).encode()).hexdigest()
-        evidence_id = "urn:venice:oracle:evidence:sha256:" + digest
-        event_id = "urn:venice:oracle:event:sha256:" + hashlib.sha256(
-            ("capability.tested:" + evidence_id).encode()).hexdigest()
-        event = {
+    def append(self, *, resource_id: str, observation: dict[str,Any], actor: str, authority_id: str) -> str:
+        # Identity is derived from stable content, not wall-clock time, so replay is idempotent.
+        identity={"resource_id":resource_id,"observation":observation,"actor":actor,"authority_id":authority_id}
+        digest=hashlib.sha256(canonical(identity).encode()).hexdigest()
+        evidence_id="urn:venice:oracle:evidence:sha256:"+digest
+        event_id="urn:venice:oracle:event:sha256:"+hashlib.sha256(("capability.tested:"+evidence_id).encode()).hexdigest()
+        existing=self.db.execute("SELECT payload_json FROM evidence WHERE evidence_id=?",(evidence_id,)).fetchone()
+        if existing:
+            return evidence_id
+        now=datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
+        payload={**identity,"status":"draft","created_at":now}
+        event={
           "schema_version":"0.1","event_id":event_id,"event_type":"capability.tested",
           "occurred_at":now,"recorded_at":now,
           "subject":{"kind":"resource","id":resource_id},
@@ -54,13 +56,14 @@ class EvidenceStore:
                 (event_id,"capability.tested",canonical(event),now))
         return evidence_id
 
-    def list_evidence(self, limit: int = 100) -> list[dict[str, Any]]:
-        if not 1 <= limit <= 500: raise ValueError("limit must be 1..500")
+    def list_evidence(self,limit: int=100) -> list[dict[str,Any]]:
+        if not 1<=limit<=500: raise ValueError("limit must be 1..500")
         rows=self.db.execute("SELECT evidence_id,payload_json FROM evidence ORDER BY created_at DESC LIMIT ?",(limit,)).fetchall()
         return [{"evidence_id":r["evidence_id"],**json.loads(r["payload_json"])} for r in rows]
 
-    def list_events(self, limit: int = 100) -> list[dict[str, Any]]:
+    def list_events(self,limit: int=100) -> list[dict[str,Any]]:
+        if not 1<=limit<=500: raise ValueError("limit must be 1..500")
         rows=self.db.execute("SELECT payload_json FROM governance_events ORDER BY recorded_at DESC LIMIT ?",(limit,)).fetchall()
         return [json.loads(r["payload_json"]) for r in rows]
 
-    def close(self) -> None: self.db.close()
+    def close(self): self.db.close()
