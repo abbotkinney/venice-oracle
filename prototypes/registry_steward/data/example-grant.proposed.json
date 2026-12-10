@@ -1,0 +1,19 @@
+{
+  "schema_version":"0.1",
+  "authority_id":"urn:venice:oracle:authority:registry-steward-local-example",
+  "principal":{"id":"urn:venice:oracle:agent:registry-steward","type":"agent"},
+  "issuer":{"principal_id":"urn:venice:oracle:owner:local-operator","authority_evidence":["example only; requires explicit owner activation"]},
+  "resource_scope":[
+    {"resource_type":"registry","resource_id":"urn:venice:oracle:registry:local-fixtures"},
+    {"resource_type":"fixture","resource_id":"echo-v1"},
+    {"resource_type":"fixture","resource_id":"limited-v1"}
+  ],
+  "allowed_actions":["read_registry","run_fixture","append_draft"],
+  "denied_actions":["external_write","network_probe","credential_read","grant_authority","promote_evidence"],
+  "conditions":["offline_only","synthetic_fixtures_only","draft_evidence_only"],
+  "validity":{"not_before":"2026-12-09T00:00:00Z","expires_at":"2027-01-09T00:00:00Z"},
+  "delegation":{"permitted":false,"max_depth":0},
+  "status":"proposed",
+  "evidence":["example grant is inert until an authorized operator reviews and activates it"],
+  "revocation_ref":null
+}
