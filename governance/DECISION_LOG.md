@@ -37,3 +37,16 @@ Append consequential cross-project decisions; do not rewrite history to make old
 - **Compensating evidence:** GitHub Actions run 48432059374 completed successfully; python-prototypes and governance-files both passed. GitHub reported the PR mergeable. The change set contains 24 paths and 2,083 additions; no deployment is included.
 - **Risk / limitation:** No independent review submission exists. Passing CI is not a substitute for semantic, security, or governance review. This exception does not certify the Web4 adapter as production interoperable, does not ratify all proposed Oracle governance documents, and does not authorize deployment.
 - **Future rule:** The active handoff's independent-review requirement remains unchanged for all other PRs. This is not a general self-merge permission.
+
+## D-0005 — Post-merge owner ratification of PR #1 exact merged change set
+- **Date:** 2026-12-09
+- **Status:** Owner-authorized post-merge ratification; narrowly scoped to the already-merged PR #1 change set.
+- **Decision:** AbbotKinney, repository owner, explicitly authorizes this supplemental record to ratify the exact change set that GitHub reports as merged in PR #1. This is a post-merge correction to the governance record; it does not retroactively make D-0004's mismatched reviewed-head SHA accurate or claim that D-0004's stated pre-merge condition was satisfied.
+- **Scope:** `abbotkinney/venice-oracle`, PR #1, base `main`, source branch `governance/oracle-0.1.1`; actual PR head at merge: `ff06778b9e8f8190a09bdbbf05998521517dfa79`; merge commit: `42fbd4cce18f8823972bccc3332659fe5412668b`.
+- **Authority and actor evidence:** GitHub records `abbotkinney` as the merger; the repository collaborator-permission check returned `admin`. This establishes platform account attribution and repository permission, not which person physically operated the client.
+- **Verification evidence:** GitHub Actions run `48432059374` completed successfully. The `python-prototypes` job passed adapter unit tests and Python compilation; the `governance-files` job passed required-file checks. PR #1 is closed and merged as of 2026-12-09T23:42:07Z.
+- **Independent review:** None recorded. This remains an owner-authorized exception/ratification, not an independent review. CI success is not a substitute for semantic, security, or governance review.
+- **Reason for correction:** D-0004 names head `1f0070b5daad79ec8804bff768f062981b19d51a`, while the actual merged PR head was `ff06778b9e8f8190a09bdbbf05998521517dfa79`. Because D-0004 explicitly says a head change invalidates its exception, this decision records the exact merged head separately and transparently.
+- **Limitations:** This ratifies only the historical merge of PR #1. It does not ratify every proposed governance policy in the repository, certify production interoperability or security, authorize deployment, or alter the independent-review requirement for future PRs.
+- **Future rule:** Every consequential action must have a linked authorization/decision record and a separate append-only event record containing the actual actor, authority basis, exact object/commit, timestamp, verification evidence, review status, and deployment status. A decision is not proof of execution; a platform event is not proof of governance compliance.
+
