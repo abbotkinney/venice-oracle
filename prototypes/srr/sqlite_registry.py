@@ -1,6 +1,7 @@
 """SQLite-backed persistent SRR with indexed reverse lookup and append-only events."""
 from __future__ import annotations
 import json
+import os
 import sqlite3
 import threading
 from pathlib import Path
