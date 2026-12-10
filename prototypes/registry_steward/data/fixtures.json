@@ -1,0 +1,7 @@
+{
+  "fixture_catalogue_version":"0.1",
+  "fixtures":{
+    "echo-v1":{"version":"1","claimed_capabilities":["tools.list","tools.call.echo","resources.read"],"fixture_capabilities":["tools.list","tools.call.echo","resources.read"],"expected_capabilities":["tools.list","tools.call.echo","resources.read"]},
+    "limited-v1":{"version":"1","claimed_capabilities":["tools.list","tools.call.echo","resources.read"],"fixture_capabilities":["tools.list","tools.call.echo"],"expected_capabilities":["tools.list","tools.call.echo","resources.read"]}
+  }
+}
