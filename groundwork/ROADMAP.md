@@ -6,10 +6,10 @@
 
 | Phase | Outcome | Acceptance evidence | State |
 |---|---|---|---|
-| 0 — Foundation | Governance docs, source authority, registry, decision/assertion contracts, audit ledger | Exact source checks; Markdown/schema checks; independent review | in progress |
-| 1 — Local read model | Read-only registry API and local data store, export/import, health endpoint | Offline tests, migration tests, backup/restore | proposed |
+| 0 — Foundation | Governance docs, source authority, registry, decision/assertion contracts, event/authority contracts, audit ledger | Exact source checks; JSON schema structure tests; independent review | in progress — contracts on feature branch |
+| 1 — Local read model | Read-only registry API and local data store, export/import, health endpoint; first Registry Steward runtime | Offline tests, fail-closed authorization, allowlist tests, migration tests, backup/restore | proposed — next executable milestone |
 | 2 — Evidence graph | Typed assertion records, provenance, bounded reverse lookup and rebuildable indexes | Golden RDF/JSON-LD fixtures, traversal budgets, deterministic rebuild | proposed |
-| 3 — Machine HR | MCP/resource discovery intake and safe capability interviews | Synthetic tests, permission isolation, reproducible reports | proposed |
+| 3 — Machine HR | MCP/resource discovery intake and safe capability interviews; begins with fixture-only Registry Steward tests | Synthetic tests, permission isolation, reproducible reports | proposed |
 | 4 — Decision adapter | Versioned policy interface, R6 mapping, explainable decisions, receipts | Cross-engine fixtures, default-Allow negatives, stale/revoked tests | prototype |
 | 5 — Federation | Peer handshake, scoped sync, conflict handling, leave/revoke | Multi-node tests, partition/replay/downgrade tests | proposed |
 | 6 — Operator workspace | Dashboard and wireframe realization | Accessibility, offline mode, role-scoped views | wireframe |
