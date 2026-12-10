@@ -82,6 +82,13 @@ class SQLiteSrrTests(unittest.TestCase):
             self.assertEqual(error.exception.code,405)
         finally:
             server.shutdown();server.server_close();thread.join(timeout=3)
+\n    def test_api_bind_host_must_be_loopback(self):
+        from server import validate_bind_host
+        for host in ("127.0.0.1", "localhost", "::1"):
+            validate_bind_host(host)
+        for host in ("0.0.0.0", "192.0.2.10", "::"):
+            with self.assertRaises(ValueError):
+                validate_bind_host(host)
 \n    def test_indexes_exist_for_subject_object_predicate(self):
         names={row[0] for row in self.db._db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
         self.assertTrue({"idx_srr_subject","idx_srr_object","idx_srr_predicate"}.issubset(names))
