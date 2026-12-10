@@ -129,3 +129,19 @@ Use this ledger for consequential governance changes and verification milestones
 - **Approval / status:** Owner authorized implementation of these contracts. The contracts and role design remain proposed pending review and owner ratification; this branch is not merged.
 - **Limitations / follow-up:** Structural tests do not replace full JSON Schema validation or security review. Next implement the offline fixture-only Registry Steward, fail-closed authorization evaluator, and local draft evidence store. No deployment or external write authority.
 
+
+## 2026-12-09 — Oracle 0.3 offline Registry Steward prototype
+
+- **Record / project:** Venice Oracle — first executable Registry Steward layer.
+- **Change type:** Implemented on stacked feature branch; automated CI and independent review pending.
+- **Branch:** runtime/oracle-0.3-registry-steward (based on governance/event-authority-contracts).
+- **Dependency:** PR #3, governance/event-authority-contracts, remains open and unmerged. This is a stacked PR; merge order is contracts first, then runtime.
+- **New paths:** prototypes/registry_steward package, local registry and synthetic fixture catalogues, inert proposed example grant, CLI, and unit tests.
+- **Updated paths:** README.md, groundwork/ROADMAP.md, .github/workflows/oracle-checks.yml, this ledger.
+- **Implemented:** Local registry reader; deterministic in-process synthetic capability interviews; claims-versus-observed comparison; fail-closed scoped grant evaluator; local SQLite draft evidence and governance-event journal; content-derived identifiers and replay deduplication; CLI for registry listing, fixture interview, and evidence inspection.
+- **Denied by design:** Live MCP/network access, arbitrary URLs or LAN discovery, shell/subprocess, secrets, external writes, evidence promotion, authority issuance/delegation, merge, and deployment.
+- **Grant posture:** The committed example grant is status proposed and inert. A project owner must separately review and activate a local uncommitted copy before the CLI can perform operations. No runtime grant was silently issued.
+- **Checks:** Added dedicated Registry Steward test command to GitHub Actions and required-file checks. Results pending until CI runs on the final branch head.
+- **Independent review:** Not yet completed. PR #3 remains the prerequisite contract review; runtime PR is stacked on it.
+- **Approval:** Owner's "Do it" authorized implementation of this bounded prototype, not grant activation, merge, or deployment.
+- **Limitations / follow-up:** Synthetic fixtures are not live MCP interoperability tests. SQLite append-only behavior is an application convention, not tamper-proof storage. Before any live observer, review and implement exact allowlists, timeouts, redirect controls, response limits, rate limits, transport security, and revocation freshness.
