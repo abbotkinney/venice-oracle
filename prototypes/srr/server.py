@@ -4,8 +4,12 @@ import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
-from sqlite_registry import SQLiteSrrRegistry, assertion_to_rust_json
-from semantic_relationship_registry import Term, RegistryError
+try:
+    from .sqlite_registry import SQLiteSrrRegistry, assertion_to_rust_json
+    from .semantic_relationship_registry import Term, RegistryError
+except ImportError:  # direct execution from this prototype directory
+    from sqlite_registry import SQLiteSrrRegistry, assertion_to_rust_json
+    from semantic_relationship_registry import Term, RegistryError
 
 
 def make_handler(registry):
