@@ -145,3 +145,5 @@ Use this ledger for consequential governance changes and verification milestones
 - **Independent review:** Not yet completed. PR #3 remains the prerequisite contract review; runtime PR is stacked on it.
 - **Approval:** Owner's "Do it" authorized implementation of this bounded prototype, not grant activation, merge, or deployment.
 - **Limitations / follow-up:** Synthetic fixtures are not live MCP interoperability tests. SQLite append-only behavior is an application convention, not tamper-proof storage. Before any live observer, review and implement exact allowlists, timeouts, redirect controls, response limits, rate limits, transport security, and revocation freshness.
+
+- **CI follow-up:** On head `6a1a0c16710ebfc608d1d21fa014ed5ac5f2cbcf`, GitHub Actions push run `48443291463` and pull-request run `48443313241` both reported failure. The connector exposed job-level failure summaries but no step records or downloadable logs; cause remains undiagnosed. One retry of failed jobs was requested; no passing result is claimed.
