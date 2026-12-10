@@ -55,7 +55,14 @@ class SQLiteSrrTests(unittest.TestCase):
     def test_duplicate_assertion_is_rejected(self):
         with self.assertRaises(Exception): self.db.add(self.a)
 
-    def test_indexes_exist_for_subject_object_predicate(self):
+    def test_canonical_assertions_and_events_are_sql_immutable(self):
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db._db.execute("UPDATE assertions SET subject_value='changed' WHERE assertion_id='a1'")
+        self.db.revoke("a1", "operator", 20, "stale")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db._db.execute("DELETE FROM lifecycle_events")
+\n    def test_indexes_exist_for_subject_object_predicate(self):
         names={row[0] for row in self.db._db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
         self.assertTrue({"idx_srr_subject","idx_srr_object","idx_srr_predicate"}.issubset(names))
 
