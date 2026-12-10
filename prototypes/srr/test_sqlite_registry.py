@@ -62,6 +62,26 @@ class SQLiteSrrTests(unittest.TestCase):
         self.db.revoke("a1", "operator", 20, "stale")
         with self.assertRaises(sqlite3.IntegrityError):
             self.db._db.execute("DELETE FROM lifecycle_events")
+\n    def test_read_only_http_api_returns_kernel_compatible_json(self):
+        import json
+        import threading
+        from http.server import ThreadingHTTPServer
+        from urllib.request import urlopen, Request
+        from urllib.error import HTTPError
+        from server import make_handler
+        server=ThreadingHTTPServer(("127.0.0.1",0),make_handler(self.db))
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            url=f"http://127.0.0.1:{server.server_port}/v1/srr/subject?kind=iri&value=node%3A1&limit=10"
+            with urlopen(url,timeout=3) as response:
+                payload=json.loads(response.read())
+            self.assertEqual(payload["assertions"][0]["subject"],{"Iri":"node:1"})
+            self.assertEqual(payload["assertions"][0]["object"],{"Iri":"radio:1"})
+            request=Request(f"http://127.0.0.1:{server.server_port}/v1/srr/subject",method="POST")
+            with self.assertRaises(HTTPError) as error:urlopen(request,timeout=3)
+            self.assertEqual(error.exception.code,405)
+        finally:
+            server.shutdown();server.server_close();thread.join(timeout=3)
 \n    def test_indexes_exist_for_subject_object_predicate(self):
         names={row[0] for row in self.db._db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
         self.assertTrue({"idx_srr_subject","idx_srr_object","idx_srr_predicate"}.issubset(names))
