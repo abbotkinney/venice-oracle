@@ -2,9 +2,9 @@ name: Oracle foundation checks
 
 on:
   push:
-    branches: ["main", "governance/oracle-0.1.1", "governance/event-authority-contracts"]
+    branches: ["main", "governance/oracle-0.1.1", "governance/event-authority-contracts", "runtime/oracle-0.3-registry-steward"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "governance/event-authority-contracts"]
 
 permissions:
   contents: read
@@ -22,6 +22,8 @@ jobs:
       - name: Run adapter unit tests
         working-directory: prototypes/web4_adapter
         run: python -m unittest -v
+      - name: Run Registry Steward tests
+        run: python -m unittest prototypes.registry_steward.test_registry_steward -v
       - name: Compile Python sources
         run: python -m compileall -q prototypes
   governance-files:
@@ -40,6 +42,11 @@ jobs:
           test -s schemas/governance-event.schema.json
           test -s schemas/authority-grant.schema.json
           test -s tests/test_governance_contracts.py
+          test -s prototypes/registry_steward/README.md
+          test -s prototypes/registry_steward/steward.py
+          test -s prototypes/registry_steward/authority.py
+          test -s prototypes/registry_steward/store.py
+          test -s prototypes/registry_steward/test_registry_steward.py
           test -s wireframes/MAIN_ORACLE_WORKSPACE.md
           test -s wireframes/SYSTEM_FLOW.md
           test -s groundwork/ORACLE_VISION_AND_RESEARCH_MAP.md
