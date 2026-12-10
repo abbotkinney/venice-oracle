@@ -36,8 +36,10 @@ class Provenance:
     def validate(self):
         if not self.asserted_by or not self.source_ref or not self.schema_version or self.asserted_at < 0:
             raise ValueError("incomplete assertion provenance")
-        if self.evidence_digest is not None and not self.evidence_digest.startswith("sha256:"):
-            raise ValueError("evidence digest must be SHA-256 identified")
+        if self.evidence_digest is not None:
+            digest = self.evidence_digest.removeprefix("sha256:")
+            if not self.evidence_digest.startswith("sha256:") or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+                raise ValueError("evidence digest must be a full lowercase SHA-256 digest")
 
 
 @dataclass(frozen=True)
