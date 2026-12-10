@@ -1,0 +1,8 @@
+{
+  "registry_version":"0.1",
+  "registry_id":"urn:venice:oracle:registry:local-fixtures",
+  "resources":[
+    {"resource_id":"urn:venice:oracle:fixture:echo","display_name":"Synthetic Echo MCP Fixture","resource_type":"synthetic_fixture","fixture_id":"echo-v1","status":"test_only"},
+    {"resource_id":"urn:venice:oracle:fixture:limited","display_name":"Synthetic Limited MCP Fixture","resource_type":"synthetic_fixture","fixture_id":"limited-v1","status":"test_only"}
+  ]
+}
