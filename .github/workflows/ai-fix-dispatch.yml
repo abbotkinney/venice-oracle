@@ -79,6 +79,17 @@ jobs:
           WF=$(jq -r .workflowName run.json)
           URL=$(jq -r .url run.json)
 
+          # A job blocked by account billing never runs a step; no code change
+          # can fix it, so it must never reach the repair agent.
+          INFRA=false
+          for JOB in $(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[].id'); do
+            MSGS=$(gh api "repos/$GH_REPO/check-runs/$JOB/annotations" --jq '[.[]|.message]|join(" ")')
+            if printf '%s' "$MSGS" | grep -qiE "job was not started|spending limit|payments have failed"; then
+              INFRA=true
+            fi
+          done
+          echo "infra=$INFRA" >> "$GITHUB_OUTPUT"
+
           if ! printf '%s\n' "$WATCHED_WORKFLOWS" | grep -Fxq "$WF"; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "not a watched workflow: $WF"
@@ -103,9 +114,31 @@ jobs:
             echo "workflow=$WF"; echo "url=$URL"; echo "id=$RUN_ID"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Record infrastructure block
+        if: steps.run.outputs.infra == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          URL: ${{ steps.run.outputs.url }}
+        run: |
+          set -euo pipefail
+          gh label create infra --color D4C5F9 \
+            --description "Platform or billing block, not a code defect" 2>/dev/null || true
+          NUM=$(gh issue list --label infra --state open --limit 1 \
+            --search "Actions jobs are not starting in:title" --json number --jq '.[0].number // empty')
+          BODY=$(printf '%s\n\n%s\n\n%s\n' \
+            "A workflow job did not start: GitHub reports failed payments or a spending limit, so no step executed." \
+            "Latest run: $URL" \
+            "This is not a code defect. No repair attempt was dispatched, because none can fix it.")
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --body "$BODY"
+          else
+            gh issue create --label infra --title "Actions jobs are not starting: billing blocks CI" --body "$BODY"
+          fi
+
       - name: Extract failure context
         id: logs
-        if: steps.run.outputs.skip == 'false'
+        if: steps.run.outputs.skip == 'false' && steps.run.outputs.infra != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -126,7 +159,7 @@ jobs:
 
       - name: Deduplicate against open issues
         id: dedupe
-        if: steps.run.outputs.skip == 'false'
+        if: steps.run.outputs.skip == 'false' && steps.run.outputs.infra != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -145,7 +178,7 @@ jobs:
           fi
 
       - name: Comment on existing issue
-        if: steps.dedupe.outputs.duplicate == 'true'
+        if: steps.dedupe.outputs.duplicate == 'true' && steps.run.outputs.infra != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -158,6 +191,7 @@ jobs:
         id: issue
         if: >-
           steps.run.outputs.skip == 'false' &&
+          steps.run.outputs.infra != 'true' &&
           steps.dedupe.outputs.duplicate == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,6 +221,7 @@ jobs:
       - name: Wake the repair agent
         if: >-
           steps.run.outputs.skip == 'false' &&
+          steps.run.outputs.infra != 'true' &&
           steps.dedupe.outputs.duplicate == 'false' &&
           env.PPLX_FIX_WEBHOOK != ''
         run: |

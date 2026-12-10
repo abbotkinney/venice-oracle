@@ -51,6 +51,35 @@ def gh(args: list[str]) -> object | None:
         return None
 
 
+INFRA_MARKERS = (
+    "job was not started",
+    "spending limit",
+    "payments have failed",
+    "billing",
+)
+
+
+def classify_failure(owner: str, repo: str, run_id: int | None) -> str:
+    """Return "infra" when the job never started, else "code".
+
+    A job blocked by account billing is not a code defect: no commit can fix it
+    and dispatching a repair agent at it only spends credits.
+    """
+    if run_id is None:
+        return "code"
+    jobs = gh(["api", f"repos/{owner}/{repo}/actions/runs/{run_id}/jobs",
+               "--jq", "[.jobs[].id]"]) or []
+    if isinstance(jobs, str):
+        jobs = [int(x) for x in jobs.split() if x.strip().isdigit()]
+    for job in jobs if isinstance(jobs, list) else []:
+        ann = gh(["api", f"repos/{owner}/{repo}/check-runs/{job}/annotations",
+                  "--jq", "[.[]|.message]"]) or []
+        text = ann if isinstance(ann, str) else "\n".join(map(str, ann))
+        if any(m in text.lower() for m in INFRA_MARKERS):
+            return "infra"
+    return "code"
+
+
 def parse_ts(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -80,6 +109,10 @@ def inspect(repo: dict, owner: str, now: datetime, cfg: dict) -> dict:
         key = run.get("workflowName") or "unknown"
         failing_checks.setdefault(key, run)
 
+    infra_runs = [r for r in failures
+                  if classify_failure(owner, repo["name"], r.get("databaseId")) == "infra"]
+    code_runs = [r for r in failures if r not in infra_runs]
+
     pr_titles: dict[str, int] = {}
     for pr in prs:
         pr_titles[pr["title"].strip().lower()] = pr_titles.get(pr["title"].strip().lower(), 0) + 1
@@ -88,15 +121,25 @@ def inspect(repo: dict, owner: str, now: datetime, cfg: dict) -> dict:
     prs_with_conflicts = [p for p in prs if p.get("mergeable") == "CONFLICTING"]
 
     blockers: list[dict] = []
-    if failing_checks:
-        for name, run in failing_checks.items():
-            blockers.append({
-                "repo": repo["name"],
-                "severity": "critical" if repo["role"] in {"protocol-reference", "product", "governance"} else "high",
-                "kind": "ci-red",
-                "detail": f"{name} failing on {run.get('headBranch')}",
-                "evidence": run.get("url"),
-            })
+    if infra_runs and not code_runs:
+        blockers.append({
+            "repo": repo["name"],
+            "severity": "high",
+            "kind": "infra-blocked",
+            "detail": "jobs never start: Actions billing/spending limit "
+                      f"({len(infra_runs)} runs). No code change can fix this.",
+            "evidence": infra_runs[0].get("url"),
+        })
+    for name, run in failing_checks.items():
+        if run in infra_runs:
+            continue
+        blockers.append({
+            "repo": repo["name"],
+            "severity": "critical" if repo["role"] in {"protocol-reference", "product", "governance"} else "high",
+            "kind": "ci-red",
+            "detail": f"{name} failing on {run.get('headBranch')}",
+            "evidence": run.get("url"),
+        })
     if len(prs) > cfg["max_open_prs"]:
         blockers.append({
             "repo": repo["name"],
@@ -138,6 +181,8 @@ def inspect(repo: dict, owner: str, now: datetime, cfg: dict) -> dict:
         "gate": repo["gate"],
         "open_prs": len(prs),
         "failed_runs_48h": len(failures),
+        "infra_blocked_runs": len(infra_runs),
+        "code_failure_runs": len(code_runs),
         "failing_checks": sorted(failing_checks),
         "last_activity": last_push.isoformat() if last_push else None,
         "blockers": blockers,
@@ -151,13 +196,14 @@ def render(report: dict) -> str:
     lines.append("")
     lines.append(f"Generated {stamp} by `tools/fleet_status.py` (read-only).")
     lines.append("")
-    lines.append("| Repo | Role | Gate | PRs | Failed runs 48h | Failing checks |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| Repo | Role | Gate | PRs | Failed 48h | Infra-blocked | Code | Failing checks |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for r in report["repos"]:
         checks = ", ".join(r["failing_checks"]) or "-"
         lines.append(
             f"| {r['repo']} | {r['role']} | {r['gate']} | {r['open_prs']} | "
-            f"{r['failed_runs_48h']} | {checks} |"
+            f"{r['failed_runs_48h']} | {r['infra_blocked_runs']} | "
+            f"{r['code_failure_runs']} | {checks} |"
         )
     lines.append("")
     blockers = report["blockers"]
@@ -176,6 +222,11 @@ def render(report: dict) -> str:
     lines.append(
         f"- {totals['repos']} repos, {totals['red_repos']} red, "
         f"{totals['open_prs']} open PRs, {totals['failed_runs']} failed runs in 48h."
+    )
+    lines.append(
+        f"- {totals['infra_blocked_repos']} repos blocked by Actions billing "
+        f"({totals['infra_blocked_runs']} runs that never executed); "
+        f"{totals['code_failure_runs']} runs failed on code."
     )
     return "\n".join(lines) + "\n"
 
@@ -214,6 +265,9 @@ def main() -> int:
             "red_repos": sum(1 for r in results if r["failed_runs_48h"]),
             "open_prs": sum(r["open_prs"] for r in results),
             "failed_runs": sum(r["failed_runs_48h"] for r in results),
+            "infra_blocked_runs": sum(r["infra_blocked_runs"] for r in results),
+            "code_failure_runs": sum(r["code_failure_runs"] for r in results),
+            "infra_blocked_repos": sum(1 for r in results if r["infra_blocked_runs"]),
         },
     }
 
