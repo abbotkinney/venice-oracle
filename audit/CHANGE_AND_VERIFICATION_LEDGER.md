@@ -117,3 +117,15 @@ Use this ledger for consequential governance changes and verification milestones
 - **Correction / historical accuracy:** Earlier ledger entries describing PR #1 as open, draft, unmerged, or awaiting merge are time-of-check snapshots and are superseded by this verified event entry. They are retained as historical records, not current status. The D-0004 head mismatch is explicitly disclosed and addressed by D-0005.
 - **Limitations / follow-up:** This event does not ratify all proposed Oracle governance documents, certify production readiness, or authorize deployment. Future consequential actions require linked decision and event records. Future PRs retain the independent-review requirement unless separately and explicitly excepted.
 
+## 2026-12-09 — Governance event and authority contracts; first runtime boundary
+- **Record / project:** Venice Oracle governance and execution model.
+- **Change type:** Implemented on feature branch; CI and independent review pending.
+- **Branch:** `governance/event-authority-contracts`.
+- **New files:** `governance/GOVERNANCE_EVENT_RECORD.md`, `governance/AUTHORITY_REGISTRY.md`, `governance/EXECUTION_BOUNDARIES.md`, `schemas/governance-event.schema.json`, `schemas/authority-grant.schema.json`, `tests/test_governance_contracts.py`.
+- **Updated files:** `README.md`, `groundwork/ROADMAP.md`, `.github/workflows/oracle-checks.yml`.
+- **Design:** Separates decision receipts, observed governance events, execution receipts, and operational logs. Defines event evidence, actor-versus-human distinction, source references, review/deployment separation, append-only application behavior, corrections, and idempotency expectations. Defines scoped, time-bounded, revocable authority grants and deny-by-default authorization checks.
+- **First runtime boundary:** Proposed Registry Steward may read approved registry metadata, probe explicitly allowlisted endpoints, run synthetic fixtures, and append draft observations to Oracle-owned storage. It cannot mutate external systems, promote its own evidence, merge, deploy, change credentials, or grant authority. No runtime service principal or live capability has been created.
+- **Checks added:** CI now checks contract file presence and runs standard-library structural tests for both JSON Schemas and required governance documents. CI result for this branch is pending at ledger-write time.
+- **Approval / status:** Owner authorized implementation of these contracts. The contracts and role design remain proposed pending review and owner ratification; this branch is not merged.
+- **Limitations / follow-up:** Structural tests do not replace full JSON Schema validation or security review. Next implement the offline fixture-only Registry Steward, fail-closed authorization evaluator, and local draft evidence store. No deployment or external write authority.
+
