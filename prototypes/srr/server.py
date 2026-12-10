@@ -52,14 +52,20 @@ def make_handler(registry):
     return Handler
 
 
+def validate_bind_host(host):
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError("SRR API binds to loopback only; use an authenticated TLS reverse proxy for remote access")
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--db",default="./venice-srr.sqlite")
     parser.add_argument("--host",default="127.0.0.1")
     parser.add_argument("--port",type=int,default=8765)
     args=parser.parse_args()
-    if args.host not in ("127.0.0.1", "localhost", "::1"):
-        parser.error("SRR API binds to loopback only; use an authenticated TLS reverse proxy for remote access")
+    try:
+        validate_bind_host(args.host)
+    except ValueError as error:
+        parser.error(str(error))
     registry=SQLiteSrrRegistry(args.db)
     server=ThreadingHTTPServer((args.host,args.port),make_handler(registry))
     try: server.serve_forever()
