@@ -2,7 +2,7 @@ name: Oracle foundation checks
 
 on:
   push:
-    branches: ["main", "governance/oracle-0.1.1"]
+    branches: ["main", "governance/oracle-0.1.1", "governance/event-authority-contracts"]
   pull_request:
     branches: ["main"]
 
@@ -32,6 +32,13 @@ jobs:
           test -s governance/HANDOFF_FOR_AI_CLIENTS.md
           test -s governance/SYSTEM_OF_RECORD.md
           test -s governance/ORACLE_OPERATING_MODEL.md
+          test -s governance/GOVERNANCE_EVENT_RECORD.md
+          test -s governance/AUTHORITY_REGISTRY.md
+          test -s governance/EXECUTION_BOUNDARIES.md
+          test -s schemas/governance-event.schema.json
+          test -s schemas/authority-grant.schema.json
+          test -s tests/test_governance_contracts.py
+          python -m unittest -v tests.test_governance_contracts
           test -s wireframes/MAIN_ORACLE_WORKSPACE.md
           test -s wireframes/SYSTEM_FLOW.md
           test -s groundwork/ORACLE_VISION_AND_RESEARCH_MAP.md
