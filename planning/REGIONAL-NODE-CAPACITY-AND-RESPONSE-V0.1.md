@@ -2,7 +2,7 @@
 
 **Version:** 0.1  
 **Status:** PROPOSED — planning model, not a deployment authorization  
-**Scope:** Initial 30 × 30 mile regional mesh; scalable to larger regions  
+**Scope:** A dense 30–40-block local core inside an initial 30 × 30 mile regional mesh; scalable to larger regions  
 **Compatibility:** No RP13 13-byte frame changes. No LWeb wire contract is frozen here.
 
 ## 1. Design objective
@@ -20,7 +20,7 @@ The system must distinguish:
 
 These are different populations. A radio heard once is not a worker, a relay, an enrolled peer, or a controlled device.
 
-The initial 300–500 figure is a planning hypothesis for the desired population of participating nodes in the initial region, not a claim about currently present nodes or a permission to control third-party equipment.
+The initial 300–500 figure is a planning hypothesis for the desired population of participating nodes in the dense 30–40-block local core, not the entire 30 × 30 mile regional map. The core's actual area must be measured from its configured boundary; do not infer square miles from a block count. This is not a claim about currently present nodes or permission to control third-party equipment.
 
 ## 2. Responsibility boundaries
 
@@ -47,7 +47,7 @@ Initial profile:
 - Local projected origin and projection are configured per region; exact GPS coordinates are not broadcast.
 - Tile coordinates: x = 0..48 and y = 0..48 for a 48.28 km side.
 - Encoding: 6 bits x + 6 bits y = 12 bits (1.5 bytes); reserve 2 bytes in metadata for simple alignment.
-- Region identifier and grid-profile version are provisioned outside the 12-bit tile index.
+- Region identifier and grid-profile version are provisioned outside the 12-bit tile index. For dense local-core analysis, an optional 100 m child grid can subdivide a 1 km parent into 10 × 10 child cells (7-bit child index); keep this finer location internal/opt-in and do not publish it by default.
 - Unknown region/profile means the tile cannot be interpreted; never guess.
 
 A 30-mile side is approximately 48.28 km. It therefore spans 49 cells per axis, or 2,401 tile positions. A 12-bit local index can represent up to 4,096 positions.
@@ -164,10 +164,14 @@ For a role that can be shared by the same physical node, record role slots separ
 
 ### 6.4 Regional population envelope
 
-The 300–500 node idea becomes a planning envelope:
-- 300 = initial participation milestone;
-- 500 = initial region capacity planning ceiling;
-- the actual need is determined by sum of unique participating nodes and measured role deficits, not by forcing every role to a fixed percentage.
+The 300–500 node idea applies to the dense 30–40-block local core:
+- 300 = initial local-core participation milestone;
+- 500 = local-core planning ceiling for the first capacity model;
+- local-core density = unique participating nodes / measured local-core area in km²;
+- the 30 × 30 mile regional map is a larger discovery and growth envelope, with its own observed population and role deficits;
+- the actual need is determined by measured coverage and workload, not by forcing every role to a fixed percentage.
+
+Do not compare the 300–500 local-core target directly with the whole regional population. Report core and regional counts separately.
 
 Track separately:
 - observed ecosystem population;
