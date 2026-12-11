@@ -88,12 +88,16 @@ class FederationRuntimeTests(unittest.TestCase):
         )
 
     def test_missing_authority_registry_fails_closed(self):
-        with self.assertRaises(FederationError):
-            FederationNode(
-                OracleAssertionStore(), peer_id="node-x", key_id="key-x",
-                private_key=Ed25519PrivateKey.generate(), owned_namespaces=[NAMESPACE],
-                trusted_peers={},
-            )
+        store = OracleAssertionStore()
+        try:
+            with self.assertRaises(FederationError):
+                FederationNode(
+                    store, peer_id="node-x", key_id="key-x",
+                    private_key=Ed25519PrivateKey.generate(), owned_namespaces=[NAMESPACE],
+                    trusted_peers={},
+                )
+        finally:
+            store.close()
 
     def test_revoked_persisted_import_grant_denies_exchange(self):
         self.a.append_assertion(envelope("authority-denied"))
