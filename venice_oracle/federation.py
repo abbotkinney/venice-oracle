@@ -66,16 +66,17 @@ class OracleStore:
         """)
         self.db.commit()
     def close(self): self.db.close()
-    def _event(self, kind, subject, payload):
+    def _event(self, kind, subject, payload, actor="local-runtime", scope=None, grant_id=None):
         recorded = utc_now()
         event_id = digest({"event_type":kind,"subject_id":subject,"payload":payload})
         event = {
             "schema_version": "0.1", "event_id": event_id, "event_type": kind,
             "occurred_at": recorded, "recorded_at": recorded,
             "subject": {"kind": kind.split(".", 1)[0], "id": subject},
-            "actor": {"principal": "local-runtime", "principal_type": "unknown", "human_operator": None},
-            "authority": {"basis": "runtime_observation", "scope": subject, "decision_ref": None,
-                          "grant_id": None, "policy_id": "oracle-authority-grants", "policy_version": "0.1"},
+            "actor": {"principal": actor, "principal_type": "unknown", "human_operator": None},
+            "authority": {"basis": "scoped_grant" if grant_id else "runtime_observation",
+                          "scope": scope or subject, "decision_ref": None,
+                          "grant_id": grant_id, "policy_id": "oracle-authority-grants", "policy_version": "0.1"},
             "decision_ref": None,
             "source": {"system": "venice-oracle-runtime", "event_id": event_id},
             "evidence": [],
@@ -137,12 +138,25 @@ class OracleStore:
             cur=self.db.execute("UPDATE authority_grants SET status='revoked',revoked_at=? WHERE grant_id=? AND status='active' AND issuer_id=?",(utc_now(),grant_id,issuer_id))
             if cur.rowcount!=1: raise FederationError("active grant from this issuer not found")
             self._event("authority.revoked",grant_id,{"issuer_id":issuer_id,"reason":reason})
+    def _matching_grant(self, principal_id, action, namespace, now=None):
+        instant=datetime.fromisoformat((now or utc_now()).replace("Z","+00:00"))
+        rows=self.db.execute("""SELECT * FROM authority_grants WHERE principal_id=? AND action=?
+          AND resource_type='namespace' AND resource_id=? AND status='active'""",
+          (principal_id,action,namespace)).fetchall()
+        for row in rows:
+            try:
+                start=datetime.fromisoformat(row["not_before"].replace("Z","+00:00"))
+                end=datetime.fromisoformat(row["expires_at"].replace("Z","+00:00"))
+                if start.tzinfo is not None and end.tzinfo is not None and start <= instant < end:
+                    return row
+            except ValueError:
+                continue
+        return None
     def authorize(self, principal_id, action, namespace, now=None):
-        instant=now or utc_now()
-        return self.db.execute("""SELECT 1 FROM authority_grants WHERE principal_id=? AND action=? AND resource_type='namespace' AND resource_id=? AND status='active' AND not_before<=? AND expires_at>? LIMIT 1""",
-            (principal_id,action,namespace,instant,instant)).fetchone() is not None
+        return self._matching_grant(principal_id,action,namespace,now) is not None
     def append_assertion(self, *, principal_id, namespace, graph_id, subject, predicate, object_term, provenance, assertion_id=None):
-        if not self.authorize(principal_id,"assertion.append",namespace): raise FederationError("authority denied: assertion.append")
+        grant=self._matching_grant(principal_id,"assertion.append",namespace)
+        if not grant: raise FederationError("authority denied: assertion.append")
         if not all(isinstance(x,str) and x for x in (namespace,graph_id,subject,predicate)): raise FederationError("namespace, graph, subject and predicate required")
         if not isinstance(object_term,dict) or object_term.get("kind") not in ("iri","literal") or "value" not in object_term: raise FederationError("object must be a typed IRI or literal")
         if not isinstance(provenance,dict) or not provenance.get("source"): raise FederationError("provenance.source required")
@@ -156,7 +170,7 @@ class OracleStore:
             now=utc_now(); obj=canonical(object_term).decode()
             self.db.execute("INSERT INTO assertions(assertion_id,namespace,graph_id,subject,predicate,object_json,object_key,provenance_json,origin_peer,content_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (identifier,namespace,graph_id,subject,predicate,obj,obj,canonical(provenance).decode(),principal_id,content_digest,now))
-            self._event("assertion.appended",identifier,{"namespace":namespace,"digest":content_digest,"origin_peer":principal_id})
+            self._event("assertion.appended",identifier,{"namespace":namespace,"digest":content_digest,"origin_peer":principal_id},actor=principal_id,scope=namespace,grant_id=grant["grant_id"])
         return identifier
     @staticmethod
     def _row(row):
@@ -175,10 +189,12 @@ class OracleStore:
         for member in (identity.peer_id, target_peer):
             row=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,member)).fetchone()
             if not row or row["status"] != "active": raise FederationError("both peers must be active members of the federation")
-        if not self.authorize(identity.peer_id,"federation.export",namespace): raise FederationError("local peer has no namespace export grant")
+        grant=self._matching_grant(identity.peer_id,"federation.export",namespace)
+        if not grant: raise FederationError("local peer has no namespace export grant")
         if after_seq<0 or not 1<=limit<=500: raise FederationError("invalid sync cursor or batch limit")
         rows=self.db.execute("SELECT * FROM assertions WHERE namespace=? AND seq>? ORDER BY seq LIMIT ?",(namespace,after_seq,limit)).fetchall()
         bundle={"schema_version":"oracle-federation-bundle/0.1","sender_peer":identity.peer_id,"target_peer":target_peer,"federation_id":federation_id,"namespace":namespace,"items":[self._row(x) for x in rows],"created_at":utc_now()}
+        self._event("federation.bundle.exported",identity.peer_id,{"target_peer":target_peer,"namespace":namespace,"item_count":len(rows)},actor=identity.peer_id,scope=namespace,grant_id=grant["grant_id"])
         return bundle,identity.sign(bundle)
     def import_bundle(self, bundle, signature_b64):
         if not isinstance(bundle,dict) or bundle.get("schema_version")!="oracle-federation-bundle/0.1": raise FederationError("unsupported bundle schema")
@@ -196,7 +212,9 @@ class OracleStore:
             key.verify(base64.b64decode(signature_b64,validate=True),canonical(bundle))
         except (ValueError,InvalidSignature) as exc: raise FederationError("bundle signature verification failed") from exc
         namespace=bundle.get("namespace")
-        if not isinstance(namespace,str) or not self.authorize(sender,"federation.import",namespace): raise FederationError("authority denied: federation.import")
+        if not isinstance(namespace,str): raise FederationError("bundle namespace is invalid")
+        grant=self._matching_grant(sender,"federation.import",namespace)
+        if not grant: raise FederationError("authority denied: federation.import")
         items=bundle.get("items")
         if not isinstance(items,list) or len(items)>500: raise FederationError("invalid bundle item list")
         imported=0
@@ -214,7 +232,7 @@ class OracleStore:
                 self.db.execute("INSERT INTO assertions(assertion_id,namespace,graph_id,subject,predicate,object_json,object_key,provenance_json,origin_peer,content_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                     (item["assertion_id"],namespace,item["graph_id"],item["subject"],item["predicate"],obj_json,obj_json,canonical(item["provenance"]).decode(),item["origin_peer"],item["content_digest"],item["created_at"]))
                 self.db.execute("INSERT OR IGNORE INTO sync_receipts VALUES(?,?,?,?)",(sender,namespace,item["assertion_id"],utc_now()))
-                self._event("assertion.replicated",item["assertion_id"],{"sender_peer":sender,"namespace":namespace})
+                self._event("assertion.replicated",item["assertion_id"],{"sender_peer":sender,"namespace":namespace},actor=sender,scope=namespace,grant_id=grant["grant_id"])
                 imported+=1
         return imported
     def status(self):
