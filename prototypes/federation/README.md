@@ -87,3 +87,16 @@ Never use an imported assertion as a capability or authorization decision.
 Phonecian Supervisor remains the sole lease issuer. Oracle records and
 federates claims; resource owners and execution services retain their own
 authority.
+
+
+## Durable local peer registry
+
+The runtime persists each operator-pinned peer key, key ID, namespace publication
+scope, lifecycle-revocation scope, and current revocation state in the same
+Oracle SQLite database. Pin and revocation events are append-only. Constructor
+configuration may seed a new pin, but it cannot silently replace an existing
+key or alter an existing scope agreement. A persisted revocation is sticky
+across restart and cannot be cleared by supplying `revoked: false`. Key
+rotation, grant changes, and trust restoration are intentionally not exposed
+as automatic runtime operations; they require a separately reviewed operator
+workflow.
