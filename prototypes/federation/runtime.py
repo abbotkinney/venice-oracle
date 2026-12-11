@@ -292,16 +292,25 @@ class FederationNode:
                     scope="federation:"+federation_id,details="Bilateral peer agreement persisted.",
                     evidence_value=agreement_id,
                 )
-                self.authority.record_event(
-                    "peer.approved","peer",remote_peer_id,actor="local-operator-config",
-                    actor_type="service",authority_basis="out-of-band-local-operator-configuration",
-                    scope="peer:"+remote_peer_id,details="Remote peer key and namespace scope pinned.",
-                    evidence_value=agreement_id,
-                )
+                if status == "active":
+                    self.authority.record_event(
+                        "peer.approved","peer",remote_peer_id,actor="local-operator-config",
+                        actor_type="service",authority_basis="out-of-band-local-operator-configuration",
+                        scope="peer:"+remote_peer_id,details="Remote peer key and namespace scope pinned.",
+                        evidence_value=agreement_id,
+                    )
+                else:
+                    self.authority.record_event(
+                        "peer.revoked","peer",remote_peer_id,actor="local-operator-config",
+                        actor_type="service",authority_basis="out-of-band-local-operator-configuration",
+                        scope="peer:"+remote_peer_id,details="Peer was configured revoked at initial pin.",
+                        evidence_value=agreement_id,
+                    )
                 self.authority.record_event(
                     "federation.membership_changed","peer",remote_peer_id,actor="local-operator-config",
                     actor_type="service",authority_basis="out-of-band-local-operator-configuration",
-                    scope="federation:"+federation_id,details="Peer admitted to bilateral federation.",
+                    scope="federation:"+federation_id,
+                    details="Peer admitted to bilateral federation." if status == "active" else "Peer membership initialized as revoked.",
                     evidence_value=agreement_id,
                 )
             else:
@@ -367,7 +376,7 @@ class FederationNode:
                     "key rotation and grant changes require an explicit reviewed workflow"
                 )
             if config["revoked"] and not row["revoked"]:
-                self.revoke_peer(peer_id, actor_ref="local-operator-config",
+                self.revoke_peer(peer_id, actor_ref=self.authority.owner_principal_id,
                                  reason="operator configuration revoked peer")
                 row = self.store.db.execute(
                     "SELECT * FROM federation_peer_pins WHERE peer_id=?", (peer_id,)
@@ -386,13 +395,13 @@ class FederationNode:
         ).fetchone()
         if row is None:
             raise FederationError("cannot revoke an unknown peer")
-        try:
-            self.authority.require(actor_ref, "peer.revoke", "peer", remote_peer_id)
-        except AuthorityError as exc:
-            raise FederationError(str(exc)) from exc
         if row["revoked"]:
             self.trusted_peers[remote_peer_id]["revoked"] = True
             return {"peer_id": remote_peer_id, "revoked": True, "changed": False}
+        try:
+            grant_id = self.authority.require(actor_ref, "peer.revoke", "peer", remote_peer_id)
+        except AuthorityError as exc:
+            raise FederationError(str(exc)) from exc
         now = int(self.clock())
         with self.store.db:
             self.store.db.execute(
@@ -415,14 +424,14 @@ class FederationNode:
                 "peer.revoked","peer",remote_peer_id,actor=actor_ref,
                 actor_type=self.authority.owner_principal_type,
                 authority_basis="owner-issued peer.revoke grant",
-                scope="peer:"+remote_peer_id,details=reason,evidence_value=agreement["agreement_id"] if agreement else remote_peer_id,
+                scope="peer:"+remote_peer_id,grant_id=grant_id,details=reason,evidence_value=agreement["agreement_id"] if agreement else remote_peer_id,
             )
             if agreement:
                 self.authority.record_event(
                     "federation.membership_changed","peer",remote_peer_id,actor=actor_ref,
                     actor_type=self.authority.owner_principal_type,
                     authority_basis="owner-issued peer.revoke grant",
-                    scope="federation:"+agreement["federation_id"],
+                    scope="federation:"+agreement["federation_id"],grant_id=grant_id,
                     details="Peer membership revoked.",evidence_value=agreement["agreement_id"],
                 )
         self.trusted_peers[remote_peer_id]["revoked"] = True
