@@ -34,6 +34,11 @@ class FederationRuntimeTests(unittest.TestCase):
             subject="peer:a", predicate="peer:provides", object_term={"kind":"iri","value":"service:voice"},
             provenance={"source":"owner-record","evidence":"test"})
         self.assertEqual(self.a.reverse_lookup("venice:public", {"kind":"iri","value":"service:voice"})[0]["assertion_id"], aid)
+        event = self.a.db.execute("SELECT payload_json FROM lifecycle_events WHERE event_type='assertion.appended'").fetchone()
+        import json
+        envelope = json.loads(event["payload_json"])
+        self.assertEqual(envelope["authority"]["grant_id"], "a-write")
+        self.assertEqual(envelope["authority"]["basis"], "scoped_grant")
         self.a.close(); self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a")
         self.assertEqual(len(self.a.list_assertions("venice:public")), 1)
 
