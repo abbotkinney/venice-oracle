@@ -2,7 +2,7 @@
 
 This prototype implements a transport-neutral, two-way federation exchange over
 the canonical Oracle assertion store. It uses Ed25519 peer keys, signed peer
-descriptors, fresh challenge/response handshakes, signed transport bundles and
+descriptors, 60-second challenge/response handshakes (1,024 global pending, 8 inbound per peer, 4 outbound per peer), signed transport bundles and
 per-assertion origin signatures. It persists local identity pins, bilateral
 federation agreements, membership, scoped authority grants, sync receipts,
 conflicts, and revocation history in the same SQLite database.
@@ -69,7 +69,7 @@ read-only; it has no enrollment, authority, or mutation endpoints.
 - The assertion store remains the only canonical record store. The SRR facade
   in `prototypes/srr/compat.py` maps the previous Kernel-facing triple API
   into Oracle assertion envelopes; it does not create another SQLite schema.
-- Namespace publication and lifecycle revocation are distinct persisted grants.
+- Namespace publication and lifecycle revocation are distinct persisted grants. SRR reads use `assertion.read`; SRR writes require both reporter `assertion.append` authority and the local node signer; the node's own append grant is recorded in the governance event.
 - Assertion append, federation export/import, peer revocation, and lifecycle revocation are checked against exact, active, unexpired authority records. Grant and revocation transitions are written as schema-validated governance events.
 - Local peer identity and each bilateral peer agreement/membership are pinned in SQLite. A changed local or remote key/scope fails closed; key rotation requires a separately reviewed workflow.
 - A remote peer's identity does not grant execution, resource access, policy
