@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from prototypes.oracle_store.store import OracleAssertionStore
 from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityRegistry
@@ -131,11 +131,12 @@ def oracle_envelope_to_kernel_json(envelope: Mapping[str, Any], status: str = "r
 class SrrCompatibilityAdapter:
     """Stable SRR read/write facade over the single Oracle assertion store."""
 
-    def __init__(self, store: OracleAssertionStore, *, authority: OracleAuthorityRegistry | None = None, max_query_limit: int = 100):
+    def __init__(self, store: OracleAssertionStore, *, authority: OracleAuthorityRegistry | None = None, writer: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None, max_query_limit: int = 100):
         if not 1 <= max_query_limit <= 100:
             raise SrrCompatibilityError("max_query_limit must be between 1 and 100")
         self.store = store
         self.authority = authority
+        self.writer = writer
         if authority is not None and authority.store is not store:
             raise SrrCompatibilityError("authority registry must share the canonical Oracle store")
         self.max_query_limit = max_query_limit
@@ -147,7 +148,9 @@ class SrrCompatibilityAdapter:
             self.authority.require(assertion.asserted_by, "assertion.append", "namespace", assertion.namespace_id)
         except AuthorityError as exc:
             raise SrrCompatibilityError(str(exc)) from exc
-        return self.store.add_assertion(assertion.to_oracle_envelope())
+        if self.writer is None:
+            raise SrrCompatibilityError("a node-bound assertion signer is required for SRR writes")
+        return self.writer(assertion.to_oracle_envelope())
 
     def _query(self, field: str, term: SrrTerm, *, namespace_id: str,
                graph_id: str | None = None, limit: int = 50,
@@ -191,6 +194,13 @@ class SrrCompatibilityAdapter:
             self.authority.require(actor, "assertion.revoke", "namespace", namespace)
         except AuthorityError as exc:
             raise SrrCompatibilityError(str(exc)) from exc
-        return self.store.append_lifecycle_event(
+        result = self.store.append_lifecycle_event(
             assertion_id, "revoked", event_type="revoked", actor_ref=actor, reason=reason,
         )
+        self.authority.record_event(
+            "assertion.revoked", "assertion", assertion_id, actor=actor,
+            actor_type="service", authority_basis="owner-issued assertion.revoke grant",
+            scope="namespace:" + namespace, details=reason,
+            evidence_value="lifecycle-event:" + assertion_id,
+        )
+        return result
