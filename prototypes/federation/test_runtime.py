@@ -91,6 +91,32 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             receiver.accept_challenge(challenge)
 
+    def test_stale_descriptor_is_rejected(self):
+        stale = self.a.descriptor()
+        stale["created_at"] -= 301
+        from prototypes.federation.runtime import _sign
+        stale = _sign(self.a_key, {k:v for k,v in stale.items() if k != "signature"})
+        with self.assertRaises(FederationError):
+            self.b._trusted_descriptor(stale)
+
+    def test_revoked_peer_is_rejected(self):
+        revoked = self.node(
+            "oracle-b", "key-b", self.b_key, self.b_store,
+            "oracle-a", "key-a", self.a_key,
+        )
+        revoked.trusted_peers["oracle-a"]["revoked"] = True
+        with self.assertRaises(FederationError):
+            revoked.accept_challenge(self.a.create_challenge("oracle-b"))
+
+    def test_invalid_peer_configuration_types_are_rejected(self):
+        with self.assertRaises(FederationError):
+            FederationNode(
+                OracleAssertionStore(), peer_id="node-x", key_id="key-x",
+                private_key=Ed25519PrivateKey.generate(), owned_namespaces=[NAMESPACE],
+                trusted_peers={"node-y":{"key_id":True,"public_key":public_key_b64(self.b_key.public_key())}},
+            )
+
+
     def test_namespace_scope_is_enforced(self):
         restricted = self.node(
             "oracle-b", "key-b", self.b_key, self.b_store,
