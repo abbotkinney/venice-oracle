@@ -262,6 +262,23 @@ class FederationRuntimeTests(unittest.TestCase):
             finally:
                 reopened_store.close()
 
+    def test_persisted_identity_and_agreement_scopes_are_immutable(self):
+        with self.assertRaises(Exception):
+            self.b_store.db.execute(
+                "UPDATE federation_peer_pins SET public_key='attacker-key' WHERE peer_id='oracle-a'"
+            )
+            self.b_store.db.commit()
+        with self.assertRaises(Exception):
+            self.b_store.db.execute(
+                "UPDATE federation_agreements SET namespaces_json='[]' WHERE local_peer_id='oracle-b' AND remote_peer_id='oracle-a'"
+            )
+            self.b_store.db.commit()
+        with self.assertRaises(Exception):
+            self.b_store.db.execute(
+                "UPDATE federation_local_identity SET key_id='rotated' WHERE singleton=1"
+            )
+            self.b_store.db.commit()
+
     def test_local_identity_key_rotation_requires_explicit_workflow(self):
         with self.assertRaises(FederationError):
             FederationNode(
@@ -306,6 +323,11 @@ class FederationRuntimeTests(unittest.TestCase):
                 agreement = reopened_store.db.execute("SELECT status FROM federation_agreements WHERE remote_peer_id='oracle-a'").fetchone()
                 self.assertEqual(membership["status"], "revoked")
                 self.assertEqual(agreement["status"], "revoked")
+                with self.assertRaises(Exception):
+                    reopened_store.db.execute(
+                        "UPDATE federation_memberships SET status='active' WHERE peer_id='oracle-a'"
+                    )
+                    reopened_store.db.commit()
                 with self.assertRaises(FederationError):
                     reopened.accept_challenge(self.a.create_challenge("oracle-b"))
             finally:
