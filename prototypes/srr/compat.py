@@ -131,12 +131,13 @@ def oracle_envelope_to_kernel_json(envelope: Mapping[str, Any], status: str = "r
 class SrrCompatibilityAdapter:
     """Stable SRR read/write facade over the single Oracle assertion store."""
 
-    def __init__(self, store: OracleAssertionStore, *, authority: OracleAuthorityRegistry | None = None, writer: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None, max_query_limit: int = 100):
+    def __init__(self, store: OracleAssertionStore, *, authority: OracleAuthorityRegistry | None = None, writer: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None, principal_id: str | None = None, max_query_limit: int = 100):
         if not 1 <= max_query_limit <= 100:
             raise SrrCompatibilityError("max_query_limit must be between 1 and 100")
         self.store = store
         self.authority = authority
         self.writer = writer
+        self.principal_id = principal_id
         if authority is not None and authority.store is not store:
             raise SrrCompatibilityError("authority registry must share the canonical Oracle store")
         self.max_query_limit = max_query_limit
@@ -158,6 +159,12 @@ class SrrCompatibilityAdapter:
         term.validate()
         if not namespace_id:
             raise SrrCompatibilityError("namespace_id is mandatory")
+        if self.authority is None or not self.principal_id:
+            raise SrrCompatibilityError("persistent read authority and a reader principal are required")
+        try:
+            self.authority.require(self.principal_id, "assertion.read", "namespace", namespace_id)
+        except AuthorityError as exc:
+            raise SrrCompatibilityError(str(exc)) from exc
         if not 1 <= limit <= self.max_query_limit:
             raise SrrCompatibilityError("query limit exceeds configured bound")
         rows = self.store.find(
