@@ -44,6 +44,7 @@
         "capability.tested",
         "authority.granted",
         "authority.revoked",
+        "authority.expired",
         "resource.discovered",
         "execution.started",
         "execution.completed",
