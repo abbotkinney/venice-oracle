@@ -40,16 +40,25 @@ set of locally owned namespaces. Remote trust is configured out-of-band by
 pinning peer ID, key ID, and public key. A self-signed descriptor is never
 trusted merely because it is self-signed.
 
-A bilateral federation agreement is represented by each side's local
-operator-pinned trust record. The runtime persists the peer ID, key ID, public
-key, namespace publication scope, lifecycle-revocation scope and revocation
-state in Oracle's local SQLite database. Pin/revocation events are append-only.
+A bilateral federation agreement is represented by a durable pairwise
+federation ID, local agreement record, and membership rows for both peers. Each
+side persists its own local agreement decision. The runtime also pins the local
+node identity/key and every remote peer ID, key ID, public key, namespace
+publication scope, lifecycle-revocation scope and revocation state in Oracle's
+SQLite database. Pin/revocation events are append-only.
 A constructor configuration cannot silently replace a persisted key or scope;
 a persisted revocation remains effective across restart. Key rotation, grant
 changes and trust restoration require a separately reviewed operator workflow.
 
 Each side independently configures what the other peer may publish to it. A
-local grant is not a global or reciprocal grant.
+local grant is not a global or reciprocal grant. In addition, runtime actions
+are checked against the persistent authority-grant registry: assertion append,
+federation export/import, peer revocation, and lifecycle revocation each need
+an exact principal/action/resource grant with an active validity interval.
+Grant creation and expiry/revocation produce governance events validated
+against the shared event schema. The configured local owner principal is a
+bootstrap trust boundary tied to local configuration and database access; it
+is not cryptographic proof of the human operator.
 
 The peer descriptor advertises identity, key, owned namespaces, and supported
 protocol versions. The receiving node uses its local allowlist as authority;
@@ -57,11 +66,14 @@ a peer cannot grant itself namespace scope by changing its descriptor.
 
 ## Handshake and synchronization
 
-The protocol uses signed challenge/response with fresh random nonces, peer
-and recipient binding, timestamps, and an explicit protocol version. Signed
-bundles are bound to a one-use handshake nonce and are rejected on replay,
-staleness, key mismatch, recipient mismatch, unsupported version, invalid
-content digest, or unauthorized namespace.
+The protocol uses schema-validated signed challenge/response with fresh random
+nonces, peer and recipient binding, timestamps, and an explicit protocol
+version. Signed bundles are bound to a one-use handshake nonce and are rejected
+on replay, staleness, key mismatch, recipient mismatch, unsupported version,
+invalid content digest, missing/invalid origin signature, missing authority
+grant, or unauthorized namespace. The transfer peer signature authenticates
+the sender; the separate per-assertion origin signature preserves the original
+Oracle node attribution when a bundle is relayed.
 
 Synchronization is idempotent for identical assertion IDs and content
 digests. A changed payload under an existing assertion ID is recorded as a
@@ -85,7 +97,11 @@ application-data carriage contract. The adapter is therefore specified but
 not implemented; no CHIRP kind is overloaded to mean assertion bundle.
 
 The federation runtime is transport-neutral and currently exchanges signed
-JSON bundles. The next transport adapter can frame the same canonical bundle
+JSON bundles. The local operator dashboard is implemented as a separate
+loopback-only, read-only service (`python -m prototypes.federation.status`); it
+reports persistent peer pins, pairwise agreements, memberships, grants, sync
+freshness, conflicts, and governance events without exposing public keys or
+mutation routes. The next transport adapter can frame the same canonical bundle
 with RP13E CHIRP v2, but must not move peer membership, namespace grants, or
 federation truth into RP13E. CHIRP path selection is transport feasibility,
 not permission. An R-LINK observation is not a verified Oracle peer identity.
@@ -108,8 +124,12 @@ The current PR does not change RP13E or CHIRP wire formats.
 - Kernel SRR compatibility reads the same canonical store and cannot cross
   namespaces without host authorization.
 
-CI results will be recorded against the exact tested commit. No production
-network service, live key provisioning, or deployment is implied.
+CI results must be recorded against the exact tested commit. The current
+workflow installs `cryptography` and `jsonschema`, runs store/authority/SRR/
+federation/status tests, validates the federation and governance schemas, and
+compiles Python sources. GitHub Actions runner allocation is currently failing
+before job steps execute, so the expanded tests are not yet verified by CI. No
+production network service, live key provisioning, or deployment is implied.
 
 ## Explicitly not implemented
 
