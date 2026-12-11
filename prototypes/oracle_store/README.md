@@ -14,10 +14,10 @@ Local-first SQLite-backed registry for assertion envelopes. This is the first ex
 
 ## Read-only WSGI API
 
-The companion oracle_api.py module exposes GET /health, GET /v1/assertions/{assertion_id}, and GET /v1/relationships/incoming. It is deliberately deny-by-default: the host must inject a trusted principal resolver and namespace authorizer. No request header is treated as identity. Writes are not exposed. The API is an embeddable WSGI application, not a deployed server.
+The companion oracle_api.py module exposes GET /health, GET /v1/assertions/{assertion_id}, GET /v1/relationships/incoming, and Kernel SRR read routes. It is deliberately deny-by-default: the host must inject a trusted principal resolver and either a host namespace authorizer or the persistent OracleAuthorityRegistry. When the registry is supplied, exact `assertion.read` / `relationship.read` grants are checked against the same SQLite database. No request header is treated as identity. Writes are not exposed. The API is an embeddable WSGI application, not a deployed server.
 
 ## Limits
-This is not a production SRR, distributed consensus service, full RDF 1.1 implementation, signature verifier, identity provider, policy evaluator, authorization engine, or federation service. It does not authenticate reporters or authority references. Recording means only that the local registry stored the submitted claim. No blank nodes, SPARQL, inference, entailment, global trust scoring, or implicit predicate-local-name matching.
+This assertion-store module is not itself a production SRR, distributed consensus service, full RDF 1.1 implementation, signature verifier, identity provider, or federation transport. The adjacent `authority.py` module adds persistent schema-validated grants and governance events over this same database; it is a local policy gate, not cryptographic proof of the human operator. The low-level store does not authenticate reporters or authority references. Recording means only that the local registry stored the submitted claim. No blank nodes, SPARQL, inference, entailment, global trust scoring, or implicit predicate-local-name matching.
 
 Traversal is bounded by depth, result count, and work units. Callers must enforce access control and keep sensitive data out of assertion records.
 
@@ -28,13 +28,13 @@ From this directory:
 python -m unittest -v
 ~~~
 
-Python 3.10+; standard library only.
+The assertion store itself uses the Python standard library. The authority registry additionally requires `jsonschema`; the federation runtime uses `cryptography`.
 
 ## Minimal use
 ~~~python
 from store import OracleAssertionStore
 
 with OracleAssertionStore("./oracle.sqlite3") as store:
-    store.add_assertion(assertion_envelope)
+    store.add_assertion(assertion_envelope)  # local-only; no origin signature
     incoming = store.reverse_lookup({"term_type": "iri", "value": "urn:venice:service:audio"})
 ~~~
