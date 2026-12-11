@@ -25,7 +25,7 @@ A grant is narrow: one principal, action, and namespace. Missing, expired, revok
 
 ## Replication semantics
 
-A signed bundle is bound to sender, target, namespace, schema version, and records. Receivers verify the sender's active public key and bundle signature, the local inbound namespace grant, active federation membership, and each assertion origin signature and content digest before insertion. Replays are idempotent; same-ID/different-content collisions fail closed. This first version exchanges assertions only. It does not implement consensus, automatic last-write-wins, signed tombstone exchange, or full cursor recovery.
+A signed bundle is bound to sender, target, namespace, schema version, and records. Receivers verify the sender's active public key and bundle signature, the local inbound namespace grant, active federation membership, and each assertion origin signature and content digest before insertion. Replays are idempotent; same-ID/different-content collisions fail closed. This is a transport-agnostic signed-bundle API exercised against two local stores. It does not yet open network connections or include a live RP13E/R-LINK/CHIRP adapter. It does not implement consensus, automatic last-write-wins, signed tombstone exchange, or full cursor recovery.
 
 ## Status page
 
@@ -45,7 +45,7 @@ Then open http://127.0.0.1:8765/. The service binds only to loopback and exposes
 ## Remaining release gates
 
 - Validate runtime grants/events against the governance JSON Schemas and connect them to the event/decision/receipt contracts.
-- Add signed revocation/tombstone exchange, per-peer namespace cursors, bounded delta pagination, and conflict inspection.
+- Wire the bundle API to the reviewed RP13E/R-LINK/CHIRP transport contract; add signed revocation/tombstone exchange, per-peer namespace cursors, bounded delta pagination, and conflict inspection.
 - If remote status access is ever required, add a separately reviewed authenticated TLS proxy; keep the current local status server loopback-only.
 - Review key custody, backup/restore, schema migrations, and transport adapter integration.
 - Keep public enrollment and production federation closed until those gates pass.
