@@ -64,8 +64,28 @@
       "url": "https://github.com/abbotkinney/venice-oracle/pull/4"
     },
     {
-      "name": "PR #2 / #6",
-      "state": "Closed · duplicate assertion-store/SRR lines consolidated",
+      "name": "PR #2",
+      "state": "Closed · assertion-store prototype consolidated",
+      "url": "https://github.com/abbotkinney/venice-oracle/pull/2"
+    },
+    {
+      "name": "PR #6",
+      "state": "Closed · SRR prototype consolidated",
+      "url": "https://github.com/abbotkinney/venice-oracle/pull/6"
+    },
+    {
+      "name": "PR #5",
+      "state": "Closed · manual CI trigger consolidated",
+      "url": "https://github.com/abbotkinney/venice-oracle/pull/5"
+    },
+    {
+      "name": "RP13E PR #23",
+      "state": "Untouched · separate owner/workstream",
+      "url": "https://github.com/abbotkinney/rp13e/pull/23"
+    },
+    {
+      "name": "PR #7 / #8",
+      "state": "Unrelated fleet/capacity work · not modified",
       "url": "https://github.com/abbotkinney/venice-oracle"
     }
   ],
