@@ -95,8 +95,12 @@ class FederationNode:
         max_batch: int = 100,
         max_clock_skew: int = MAX_CLOCK_SKEW_SECONDS,
     ):
-        if not peer_id or not key_id:
-            raise FederationError("peer_id and key_id are required")
+        if not isinstance(peer_id, str) or not 1 <= len(peer_id) <= 256 or not isinstance(key_id, str) or not 1 <= len(key_id) <= 128:
+            raise FederationError("peer_id and key_id must be bounded non-empty strings")
+        if not isinstance(private_key, Ed25519PrivateKey):
+            raise FederationError("private_key must be an Ed25519 private key")
+        if isinstance(owned_namespaces, str) or not isinstance(owned_namespaces, (tuple, list, set, frozenset)):
+            raise FederationError("owned_namespaces must be a collection of namespace identifiers")
         if not 1 <= max_batch <= 100:
             raise FederationError("max_batch must be between 1 and 100")
         if not 1 <= max_clock_skew <= 3600:
@@ -106,8 +110,10 @@ class FederationNode:
         self.key_id = key_id
         self.private_key = private_key
         self.owned_namespaces = frozenset(owned_namespaces)
-        if not self.owned_namespaces or any(not x for x in self.owned_namespaces):
-            raise FederationError("at least one owned namespace is required")
+        if not self.owned_namespaces or any(not isinstance(x, str) or not x or len(x) > 512 for x in self.owned_namespaces):
+            raise FederationError("owned namespaces must be non-empty bounded strings")
+        if isinstance(trusted_peers, (str, bytes)) or not isinstance(trusted_peers, Mapping):
+            raise FederationError("trusted_peers must be a mapping of pinned peer configurations")
         self.clock = clock
         self.max_batch = max_batch
         self.max_clock_skew = max_clock_skew
@@ -120,8 +126,16 @@ class FederationNode:
             if not pub or not kid:
                 raise FederationError(f"trusted peer {remote_id} requires pinned key_id and public_key")
             _public_key(pub)
-            namespaces = frozenset(config.get("namespaces", ()))
-            revoke_namespaces = frozenset(config.get("revoke_namespaces", ()))
+            raw_namespaces = config.get("namespaces", ())
+            raw_revoke_namespaces = config.get("revoke_namespaces", ())
+            if (isinstance(raw_namespaces, str) or not isinstance(raw_namespaces, (tuple, list, set, frozenset))
+                    or isinstance(raw_revoke_namespaces, str)
+                    or not isinstance(raw_revoke_namespaces, (tuple, list, set, frozenset))):
+                raise FederationError("peer namespace grants must be explicit collections")
+            namespaces = frozenset(raw_namespaces)
+            revoke_namespaces = frozenset(raw_revoke_namespaces)
+            if any(not isinstance(x, str) or not x or len(x) > 512 for x in namespaces | revoke_namespaces):
+                raise FederationError("peer namespace grants must be non-empty bounded strings")
             if not revoke_namespaces.issubset(namespaces):
                 raise FederationError("revoke_namespaces must be a subset of namespaces")
             self.trusted_peers[remote_id] = {
