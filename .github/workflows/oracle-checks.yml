@@ -11,6 +11,15 @@ permissions:
   contents: read
 
 jobs:
+  runner-probe:
+    name: hosted-runner-allocation-probe
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Confirm a hosted runner can start
+        run: echo runner-assigned
+
   python-prototypes:
     runs-on: ubuntu-latest
     steps:
