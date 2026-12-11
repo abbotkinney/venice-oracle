@@ -23,9 +23,11 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 15. [Governance Event JSON Schema](schemas/governance-event.schema.json)
 16. [Authority Grant JSON Schema](schemas/authority-grant.schema.json)
 
-12. [Oracle Operating Model](governance/ORACLE_OPERATING_MODEL.md)
-13. [Main Oracle Workspace Wireframe](wireframes/MAIN_ORACLE_WORKSPACE.md)
-14. [Oracle Groundwork and Proposals](groundwork/README.md)
+17. [Oracle Operating Model](governance/ORACLE_OPERATING_MODEL.md)
+18. [Main Oracle Workspace Wireframe](wireframes/MAIN_ORACLE_WORKSPACE.md)
+19. [Oracle Groundwork and Proposals](groundwork/README.md)
+20. [Federation Foundation 0.4](docs/FEDERATION_FOUNDATION_0.4.md)
+21. [Oracle Status Dashboard](dashboard/index.html)
 
 ## Federation runtime and status
 
@@ -40,7 +42,7 @@ Oracle is the canonical store for peer identities, federation membership, scoped
 Project repositories remain authoritative for their own code. Designated protocol repositories remain authoritative for protocol specifications. Oracle indexes and governs cross-project records; it is not a required runtime dependency for local Venice network services.
 
 ## Scope
-This repository contains governance documentation, registries, and an experimental local Web4 R6 mapping prototype. The prototype is a dependency-free test harness; it is not a production policy service, cryptographic verifier, capability issuer, database, API, dashboard, agent runner, external MCP connection, or deployed integration.
+This repository contains governance documentation, registries, an experimental local Web4 R6 mapping prototype, and an experimental local-first federation runtime. The runtime includes persistent SQLite records, Ed25519 peer/assertion verification, scoped authority checks, and a loopback-only read-only status API. It is not a production federation service, public enrollment system, distributed consensus layer, external action runner, or deployed integration.
 
 ## Executable roadmap
 
