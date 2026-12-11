@@ -41,7 +41,9 @@ class Identity:
 
 class OracleStore:
     """Persistent canonical peer, federation, authority, assertion and lifecycle store."""
-    def __init__(self, path="venice-oracle.sqlite"):
+    def __init__(self, path="venice-oracle.sqlite", local_peer_id=None):
+        if not local_peer_id: raise FederationError("local_peer_id is required to bind this database to one node identity")
+        self.local_peer_id = local_peer_id
         self.path = str(path)
         if self.path != ":memory:": Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path)
@@ -152,15 +154,24 @@ class OracleStore:
     def list_assertions(self, namespace, limit=100):
         if not 1<=limit<=500: raise FederationError("limit must be 1..500")
         return [self._row(x) for x in self.db.execute("SELECT * FROM assertions WHERE namespace=? ORDER BY seq LIMIT ?",(namespace,limit)).fetchall()]
-    def export_bundle(self, identity, target_peer, namespace, after_seq=0, limit=250):
+    def export_bundle(self, identity, target_peer, namespace, federation_id, after_seq=0, limit=250):
+        if identity.peer_id != self.local_peer_id: raise FederationError("signing identity does not match this Oracle node")
+        for member in (identity.peer_id, target_peer):
+            row=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,member)).fetchone()
+            if not row or row["status"] != "active": raise FederationError("both peers must be active members of the federation")
         if not self.authorize(target_peer,"federation.import",namespace): raise FederationError("target peer has no namespace import grant")
         if after_seq<0 or not 1<=limit<=500: raise FederationError("invalid sync cursor or batch limit")
         rows=self.db.execute("SELECT * FROM assertions WHERE namespace=? AND seq>? ORDER BY seq LIMIT ?",(namespace,after_seq,limit)).fetchall()
-        bundle={"schema_version":"oracle-federation-bundle/0.1","sender_peer":identity.peer_id,"target_peer":target_peer,"namespace":namespace,"items":[self._row(x) for x in rows],"created_at":utc_now()}
+        bundle={"schema_version":"oracle-federation-bundle/0.1","sender_peer":identity.peer_id,"target_peer":target_peer,"federation_id":federation_id,"namespace":namespace,"items":[self._row(x) for x in rows],"created_at":utc_now()}
         return bundle,identity.sign(bundle)
     def import_bundle(self, bundle, signature_b64):
         if not isinstance(bundle,dict) or bundle.get("schema_version")!="oracle-federation-bundle/0.1": raise FederationError("unsupported bundle schema")
-        sender=bundle.get("sender_peer"); peer=self.db.execute("SELECT public_key,status FROM peers WHERE peer_id=?",(sender,)).fetchone()
+        sender=bundle.get("sender_peer")
+        if bundle.get("target_peer") != self.local_peer_id: raise FederationError("bundle is addressed to a different Oracle node")
+        federation_id=bundle.get("federation_id")
+        member=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,sender)).fetchone()
+        if not member or member["status"] != "active": raise FederationError("sender is not an active member of this federation")
+        peer=self.db.execute("SELECT public_key,status FROM peers WHERE peer_id=?",(sender,)).fetchone()
         if not peer or peer["status"]!="active": raise FederationError("sender is not trusted and active")
         try:
             key=Ed25519PublicKey.from_public_bytes(base64.b64decode(peer["public_key"],validate=True))
