@@ -261,10 +261,15 @@ class FederationNode:
           BEGIN SELECT RAISE(ABORT,'suspended or revoked agreements cannot be reactivated'); END;
         CREATE TRIGGER IF NOT EXISTS trg_memberships_no_reactivation
           BEFORE UPDATE ON federation_memberships
-          WHEN OLD.status='revoked' AND NEW.status!='revoked'
+          WHEN (OLD.status='revoked' AND NEW.status!='revoked')
+            OR (OLD.status='active' AND NEW.status='pending')
           BEGIN SELECT RAISE(ABORT,'revoked federation membership cannot be reactivated'); END;
         CREATE TRIGGER IF NOT EXISTS trg_memberships_no_delete
           BEFORE DELETE ON federation_memberships BEGIN SELECT RAISE(ABORT,'federation memberships are retained'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federations_immutable_identity
+          BEFORE UPDATE ON federations
+          WHEN NEW.federation_id != OLD.federation_id OR NEW.label != OLD.label OR NEW.created_at != OLD.created_at
+          BEGIN SELECT RAISE(ABORT,'federation identity is immutable'); END;
         CREATE TRIGGER IF NOT EXISTS trg_federations_no_reactivation
           BEFORE UPDATE ON federations
           WHEN OLD.status IN ('suspended','closed') AND NEW.status='active'
