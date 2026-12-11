@@ -3,6 +3,7 @@ import unittest
 from oracle_api import create_app
 from test_oracle_store import envelope, term
 from store import OracleAssertionStore
+from authority import OracleAuthorityRegistry
 
 class OracleApiTests(unittest.TestCase):
     def setUp(self):
@@ -76,6 +77,34 @@ class OracleApiTests(unittest.TestCase):
     def test_invalid_or_excessive_limit_rejected(self):
         status,_,_=self.request("/v1/relationships/incoming",query="target=x&namespace_id=n&limit=501",principal="test-principal")
         self.assertEqual(status,"400 Bad Request")
+
+
+    def test_persisted_authority_registry_controls_api_reads(self):
+        authority = OracleAuthorityRegistry(self.store, owner_principal_id="owner:local")
+        authority.grant(
+            grant_id="api-read", principal_id="kernel", action="assertion.read",
+            resource_type="namespace", resource_id="urn:venice:namespace:test",
+            issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
+            authority_evidence=["owner approval fixture"], evidence=["API read grant"],
+        )
+        app = create_app(
+            self.store, principal_resolver=lambda _env: "kernel", authority=authority,
+        )
+        captured = {}
+        body = b"".join(app(
+            {"REQUEST_METHOD":"GET","PATH_INFO":"/v1/assertions/urn:venice:assertion:a","QUERY_STRING":""},
+            lambda status, headers: captured.update(status=status),
+        ))
+        self.assertEqual(captured["status"], "200 OK")
+        self.assertEqual(json.loads(body)["assertion"]["assertion_id"], "urn:venice:assertion:a")
+
+        authority.revoke("api-read", issuer_id="owner:local", reason="read scope withdrawn")
+        captured.clear()
+        body = b"".join(app(
+            {"REQUEST_METHOD":"GET","PATH_INFO":"/v1/assertions/urn:venice:assertion:a","QUERY_STRING":""},
+            lambda status, headers: captured.update(status=status),
+        ))
+        self.assertEqual(captured["status"], "404 Not Found")
 
     def test_write_methods_rejected(self):
         status,body,_=self.request("/v1/assertions/urn:venice:assertion:a",method="POST",principal="test-principal")
