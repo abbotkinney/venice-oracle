@@ -86,6 +86,20 @@ class FederationRuntimeTests(unittest.TestCase):
             clock=clock,
         )
 
+    def test_missing_authority_registry_fails_closed(self):
+        with self.assertRaises(FederationError):
+            FederationNode(
+                OracleAssertionStore(), peer_id="node-x", key_id="key-x",
+                private_key=Ed25519PrivateKey.generate(), owned_namespaces=[NAMESPACE],
+                trusted_peers={},
+            )
+
+    def test_revoked_persisted_import_grant_denies_exchange(self):
+        self.a_store.add_assertion(envelope("authority-denied"))
+        self.b_authority.revoke("oracle-b:fixture:1", issuer_id="owner:local", reason="import scope withdrawn")
+        with self.assertRaises(FederationError):
+            self.a.synchronize(self.b)
+
     def test_two_independent_nodes_exchange_records_both_directions(self):
         self.a_store.add_assertion(envelope("assertion-a"))
         other = envelope("assertion-b")
