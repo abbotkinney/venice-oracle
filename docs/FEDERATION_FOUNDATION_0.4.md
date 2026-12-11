@@ -1,0 +1,44 @@
+# Venice Oracle Federation Foundation 0.4
+
+**Status:** local implementation foundation; not a public service or production deployment.
+
+## Ownership
+
+Venice Oracle is the canonical owner of peer identities, federation membership, namespace-scoped authority grants, persistent assertions, reverse relationships, lifecycle events, and synchronization receipts. RP13E/R-LINK remains a transport and protocol provider. A CHIRP advertisement or transport node ID is not Oracle enrollment or authorization.
+
+## Runtime foundation
+
+- SQLite persistence with WAL and full synchronous commits.
+- Pending, active, and revoked peer lifecycle; key changes are rejected until a reviewed key-rotation flow exists.
+- Federation and per-peer membership records.
+- Exact namespace-scoped, expiring, revocable authority grants.
+- Typed IRI/literal assertion objects, provenance, deterministic content digests, and idempotent assertion IDs.
+- Subject, predicate, and reverse-object indexes.
+- Ed25519-signed bundles, active-peer key verification, namespace checks, digest checks, idempotent import, and lifecycle receipts.
+- Read-only status projection for the dashboard.
+
+Private keys remain with the caller and are not stored by OracleStore. Public-key registration is pending by default. A local owner must approve a peer before signatures are accepted. No remote enrollment endpoint or key rotation is implemented.
+
+## Authority boundary
+
+A grant is narrow: one principal, action, and namespace. Missing, expired, revoked, mismatched, or out-of-scope grants deny. Grant creation is a local owner-controlled operation; the runtime does not infer that an agent, platform account, or peer can issue grants. This foundation does not authorize arbitrary execution, repository mutation, deployment, radio control, or external writes.
+
+## Replication semantics
+
+A signed bundle is bound to sender, target, namespace, schema version, and records. Receivers verify the sender's active public key, signature, namespace grant, and each content digest before insertion. Replays are idempotent; same-ID/different-content collisions fail closed. This first version exchanges assertions only. It does not implement consensus, automatic last-write-wins, signed tombstone exchange, or full cursor recovery.
+
+## Status page
+
+The static read-only dashboard is in dashboard/index.html. It is a view, not a second database. Live status requires a separately configured authenticated local status API; the page must not be exposed publicly before that API is secured.
+
+## Tests
+
+Install requirements.txt and run python -m unittest discover -s tests -v.
+
+## Remaining release gates
+
+- Validate runtime grants/events against the governance JSON Schemas and connect them to the event/decision/receipt contracts.
+- Add signed revocation/tombstone exchange, per-peer namespace cursors, bounded delta pagination, and conflict inspection.
+- Add authenticated read-only HTTP status API and serve the dashboard from the local Oracle process.
+- Review key custody, backup/restore, schema migrations, and transport adapter integration.
+- Keep public enrollment and production federation closed until those gates pass.
