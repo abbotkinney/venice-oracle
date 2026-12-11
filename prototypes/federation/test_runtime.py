@@ -1,0 +1,158 @@
+import unittest
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from prototypes.oracle_store.store import OracleAssertionStore
+from prototypes.federation.runtime import (
+    FederationError, FederationNode, PROTOCOL_VERSION, public_key_b64,
+)
+
+
+NAMESPACE = "urn:venice:namespace:shared"
+
+
+def envelope(assertion_id, object_value="urn:venice:resource:radio"):
+    return {
+        "envelope_version": "oracle.assertion/0.1",
+        "assertion_id": assertion_id,
+        "graph": {"namespace_id": NAMESPACE, "graph_id": "urn:venice:graph:network"},
+        "triple": {
+            "subject": {"term_type": "iri", "value": "urn:venice:peer:alpha"},
+            "predicate": {"term_type": "iri", "value": "urn:venice:rel:provides"},
+            "object": {"term_type": "iri", "value": object_value},
+        },
+        "scope": {"environment": "test", "resource_scope": [], "conditions": [], "audience": []},
+        "reporter": {"principal_id": "urn:venice:peer:alpha", "principal_type": "peer", "source_ref": "test"},
+        "authority": {"authority_ref": "urn:venice:authority:unverified", "delegation_ref": None},
+        "evidence": [],
+        "validity": {"asserted_at": "2026-12-10T00:00:00Z", "valid_from": "2026-12-10T00:00:00Z", "valid_until": None},
+        "semantics": {"schema_version": "oracle-assertion/0.1", "ontology_refs": []},
+        "lifecycle": {"assertion_status": "recorded", "supersedes": [], "revokes": []},
+        "verification": {"state": "unverified", "method": None, "verified_by": None, "verified_at": None, "verification_evidence_refs": []},
+        "integrity": {"content_digest": None, "signature": None},
+    }
+
+
+class FederationRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.a_store = OracleAssertionStore()
+        self.b_store = OracleAssertionStore()
+        self.a_key = Ed25519PrivateKey.generate()
+        self.b_key = Ed25519PrivateKey.generate()
+        self.a = self.node("oracle-a", "key-a", self.a_key, self.a_store, "oracle-b", "key-b", self.b_key)
+        self.b = self.node("oracle-b", "key-b", self.b_key, self.b_store, "oracle-a", "key-a", self.a_key)
+
+    def tearDown(self):
+        self.a_store.close()
+        self.b_store.close()
+
+    def node(self, peer_id, key_id, key, store, remote_id, remote_key_id, remote_key,
+             namespaces=(NAMESPACE,), revoke_namespaces=(NAMESPACE,), clock=lambda: 1796860800):
+        return FederationNode(
+            store, peer_id=peer_id, key_id=key_id, private_key=key,
+            owned_namespaces=[NAMESPACE],
+            trusted_peers={remote_id: {
+                "key_id": remote_key_id,
+                "public_key": public_key_b64(remote_key.public_key()),
+                "namespaces": list(namespaces),
+                "revoke_namespaces": list(revoke_namespaces),
+            }},
+            clock=clock,
+        )
+
+    def test_two_independent_nodes_exchange_records_both_directions(self):
+        self.a_store.add_assertion(envelope("assertion-a"))
+        other = envelope("assertion-b")
+        other["triple"]["subject"]["value"] = "urn:venice:peer:beta"
+        self.b_store.add_assertion(other)
+        result = self.a.synchronize(self.b)
+        self.assertEqual(result["sent_to_remote"]["inserted"], 1)
+        self.assertEqual(result["received_from_remote"]["inserted"], 1)
+        self.assertEqual(self.a_store.get_assertion("assertion-b")["triple"]["subject"]["value"], "urn:venice:peer:beta")
+        self.assertEqual(self.b_store.get_assertion("assertion-a")["triple"]["subject"]["value"], "urn:venice:peer:alpha")
+
+    def test_replay_of_consumed_bundle_is_rejected(self):
+        self.a_store.add_assertion(envelope("assertion-a"))
+        challenge = self.a.create_challenge("oracle-b")
+        ack = self.b.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        bundle = self.a._make_bundle("oracle-b", challenge["nonce"])
+        self.b.receive_bundle(bundle)
+        with self.assertRaises(FederationError):
+            self.b.receive_bundle(bundle)
+
+    def test_stale_or_unpinned_identity_is_rejected(self):
+        wrong = Ed25519PrivateKey.generate()
+        receiver = self.node(
+            "oracle-b", "key-b", self.b_key, self.b_store,
+            "oracle-a", "key-a", wrong,
+        )
+        challenge = self.a.create_challenge("oracle-b")
+        with self.assertRaises(FederationError):
+            receiver.accept_challenge(challenge)
+
+    def test_namespace_scope_is_enforced(self):
+        restricted = self.node(
+            "oracle-b", "key-b", self.b_key, self.b_store,
+            "oracle-a", "key-a", self.a_key,
+            namespaces=("urn:venice:namespace:other",),
+            revoke_namespaces=(),
+        )
+        self.a_store.add_assertion(envelope("assertion-a"))
+        challenge = self.a.create_challenge("oracle-b")
+        ack = restricted.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        bundle = self.a._make_bundle("oracle-b", challenge["nonce"])
+        with self.assertRaises(FederationError):
+            restricted.receive_bundle(bundle)
+
+    def test_revocation_propagates_only_under_explicit_lifecycle_scope(self):
+        self.a_store.add_assertion(envelope("assertion-a"))
+        self.a.synchronize(self.b)
+        self.a_store.append_lifecycle_event(
+            "assertion-a", "revoked", actor_ref="urn:venice:authority:a", reason="relationship withdrawn",
+        )
+        result = self.a.synchronize(self.b)
+        self.assertEqual(result["sent_to_remote"]["lifecycle_applied"], 1)
+        self.assertEqual(self.b_store.current_status("assertion-a"), "revoked")
+
+    def test_content_conflict_is_preserved_and_reported(self):
+        self.a_store.add_assertion(envelope("same-id", "urn:venice:resource:alpha"))
+        self.b_store.add_assertion(envelope("same-id", "urn:venice:resource:beta"))
+        result = self.a.synchronize(self.b)
+        self.assertEqual(result["sent_to_remote"]["conflicts"], ["same-id"])
+        self.assertEqual(
+            self.b_store.get_assertion("same-id")["triple"]["object"]["value"],
+            "urn:venice:resource:beta",
+        )
+        self.assertEqual(
+            self.b_store.db.execute("SELECT COUNT(*) FROM federation_conflicts").fetchone()[0], 1,
+        )
+
+    def test_partition_recovery_is_idempotent(self):
+        self.a_store.add_assertion(envelope("offline-record"))
+        self.assertEqual(self.b_store.find(namespace_id=NAMESPACE), [])
+        first = self.a.synchronize(self.b)
+        second = self.a.synchronize(self.b)
+        self.assertEqual(first["sent_to_remote"]["inserted"], 1)
+        self.assertEqual(second["sent_to_remote"]["duplicates"], 1)
+        self.assertEqual(len(self.b_store.find(namespace_id=NAMESPACE)), 1)
+
+    def test_tampered_bundle_signature_is_rejected(self):
+        self.a_store.add_assertion(envelope("assertion-a"))
+        challenge = self.a.create_challenge("oracle-b")
+        ack = self.b.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        bundle = self.a._make_bundle("oracle-b", challenge["nonce"])
+        bundle["records"][0]["envelope"]["assertion_id"] = "forged"
+        with self.assertRaises(FederationError):
+            self.b.receive_bundle(bundle)
+
+    def test_protocol_version_is_explicit(self):
+        self.assertEqual(PROTOCOL_VERSION, "oracle-federation/0.1")
+        descriptor = self.a.descriptor()
+        self.assertIn(PROTOCOL_VERSION, descriptor["protocol_versions"])
+
+
+if __name__ == "__main__":
+    unittest.main()
