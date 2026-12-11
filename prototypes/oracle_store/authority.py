@@ -70,6 +70,17 @@ class OracleAuthorityRegistry:
           BEFORE UPDATE ON governance_events BEGIN SELECT RAISE(ABORT,'governance events are append-only'); END;
         CREATE TRIGGER IF NOT EXISTS trg_governance_events_no_delete
           BEFORE DELETE ON governance_events BEGIN SELECT RAISE(ABORT,'governance events are append-only'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_authority_grants_no_delete
+          BEFORE DELETE ON authority_grants BEGIN SELECT RAISE(ABORT,'authority grants are retained as historical records'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_authority_grants_immutable_scope
+          BEFORE UPDATE ON authority_grants
+          WHEN OLD.grant_json IS NOT NULL AND NEW.grant_json IS NOT NULL
+            AND json_remove(NEW.grant_json,'$.status','$.revocation_ref') != json_remove(OLD.grant_json,'$.status','$.revocation_ref')
+          BEGIN SELECT RAISE(ABORT,'authority grant scope and issuer are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_authority_grants_no_reactivation
+          BEFORE UPDATE ON authority_grants
+          WHEN OLD.status IN ('revoked','expired') AND NEW.status != OLD.status
+          BEGIN SELECT RAISE(ABORT,'revoked or expired authority grants cannot be reactivated'); END;
         """)
         self.db.commit()
 
