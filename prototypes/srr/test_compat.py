@@ -89,11 +89,18 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
         self.assertEqual(historical[0]["lifecycle"], "revoked")
 
     def test_srr_writes_fail_closed_without_authority_registry(self):
-        unguarded = SrrCompatibilityAdapter(self.store, authority=self.authority, principal_id="urn:kernel:local")
+        unguarded = SrrCompatibilityAdapter(self.store, principal_id="urn:kernel:local")
         with self.assertRaises(SrrCompatibilityError):
             unguarded.add(self.assertion())
         with self.assertRaises(SrrCompatibilityError):
-            unguarded.revoke("a1", "urn:authority:local", "not authorized")
+            unguarded.revoke("missing", "urn:authority:local", "not authorized")
+
+    def test_srr_write_requires_node_bound_signer(self):
+        unsigned = SrrCompatibilityAdapter(
+            self.store, authority=self.authority, principal_id="urn:kernel:local",
+        )
+        with self.assertRaises(SrrCompatibilityError):
+            unsigned.add(self.assertion())
 
     def test_namespace_read_requires_exact_reader_grant(self):
         untrusted = SrrCompatibilityAdapter(
