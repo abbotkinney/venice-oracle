@@ -11,11 +11,11 @@ section{margin:14px 0;overflow:auto}h2{margin:0 0 12px;font-size:1.1rem}table{wi
 <header><div><h1>Venice Oracle</h1><p>Federation control room · read-only status view</p></div><button id="refresh">Refresh status</button></header>
 <div id="error" role="status"></div><div class="grid" id="metrics"><div class="card">Connect the local Oracle status API to load live records.</div></div>
 <section><h2>Peer identities</h2><table><thead><tr><th>Peer</th><th>Status</th><th>Last update</th></tr></thead><tbody id="peers"></tbody></table></section>
-<section><h2>Federations and memberships</h2><table><thead><tr><th>Federation</th><th>Peer</th><th>Membership</th></tr></thead><tbody id="memberships"></tbody></table></section>
+<section><h2>Federations</h2><table><thead><tr><th>Federation</th><th>Label</th><th>Status</th></tr></thead><tbody id="federations"></tbody></table><h2>Peer memberships</h2><table><thead><tr><th>Federation</th><th>Peer</th><th>Membership</th></tr></thead><tbody id="memberships"></tbody></table></section>
 <section><h2>Peer synchronization</h2><table><thead><tr><th>Peer</th><th>Namespace</th><th>Records received</th><th>Last received</th></tr></thead><tbody id="sync"></tbody></table></section>
 <section><h2>Authority grants</h2><table><thead><tr><th>Grant</th><th>Principal</th><th>Action</th><th>Namespace</th><th>Status</th><th>Expiry</th></tr></thead><tbody id="grants"></tbody></table></section>
 <section><h2>Recent lifecycle events</h2><table><thead><tr><th>Event</th><th>Subject</th><th>Recorded</th></tr></thead><tbody id="events"></tbody></table></section>
-<p>This page is read-only. It does not enroll peers, issue authority, or mutate Oracle records. Live data requires a separately configured authenticated local status API.</p>
+<p>Peer status means enrollment/trust state, not live reachability. This page is read-only. It does not enroll peers, issue authority, or mutate Oracle records. Live data requires a separately configured authenticated local status API.</p>
 </main><script>
 const endpoint=new URLSearchParams(location.search).get("api") || (location.protocol.startsWith("http") ? "/v1/status" : null);
 const cell=(row,key)=>{const td=document.createElement("td");td.textContent=row[key]??"—";return td};
@@ -25,7 +25,7 @@ try{const response=await fetch(endpoint,{headers:{Accept:"application/json"}});i
 const data=await response.json();const metrics=document.querySelector("#metrics");metrics.replaceChildren();
 for(const [key,value] of Object.entries(data.counts||{})){const card=document.createElement("div");card.className="card";const metric=document.createElement("div");metric.className="metric";metric.textContent=value;const label=document.createElement("div");label.className="label";label.textContent=key.replaceAll("_"," ");card.append(metric,label);metrics.append(card)}
 const fill=(id,rows,keys)=>{const body=document.querySelector(id);body.replaceChildren();for(const row of rows||[]){const tr=document.createElement("tr");for(const key of keys)tr.append(cell(row,key));body.append(tr)}};
-fill("#peers",data.peers,["peer_id","status","updated_at"]);fill("#memberships",data.memberships,["federation_id","peer_id","status"]);fill("#sync",data.sync_status,["peer_id","namespace","records_received","last_received_at"]);fill("#grants",data.authority_grants,["grant_id","principal_id","action","resource_id","status","expires_at"]);fill("#events",data.latest_events,["event_type","subject_id","recorded_at"]);
+fill("#peers",data.peers,["peer_id","status","updated_at"]);fill("#federations",data.federations,["federation_id","label","status"]);fill("#memberships",data.memberships,["federation_id","peer_id","status"]);fill("#sync",data.sync_status,["peer_id","namespace","records_received","last_received_at"]);fill("#grants",data.authority_grants,["grant_id","principal_id","action","resource_id","status","expires_at"]);fill("#events",data.latest_events,["event_type","subject_id","recorded_at"]);
 }catch(e){error.textContent="Unable to load Oracle status: "+e.message}}
 document.querySelector("#refresh").addEventListener("click",refresh);refresh();
 </script></body></html>
