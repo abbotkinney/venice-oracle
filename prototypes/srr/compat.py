@@ -191,7 +191,7 @@ class SrrCompatibilityAdapter:
         record = self.store.get_assertion(assertion_id)
         namespace = record["graph"]["namespace_id"]
         try:
-            self.authority.require(actor, "assertion.revoke", "namespace", namespace)
+            grant_id = self.authority.require(actor, "assertion.revoke", "namespace", namespace)
         except AuthorityError as exc:
             raise SrrCompatibilityError(str(exc)) from exc
         result = self.store.append_lifecycle_event(
@@ -200,7 +200,7 @@ class SrrCompatibilityAdapter:
         self.authority.record_event(
             "assertion.revoked", "assertion", assertion_id, actor=actor,
             actor_type="service", authority_basis="owner-issued assertion.revoke grant",
-            scope="namespace:" + namespace, details=reason,
+            scope="namespace:" + namespace, grant_id=grant_id, details=reason,
             evidence_value="lifecycle-event:" + assertion_id,
         )
         return result
