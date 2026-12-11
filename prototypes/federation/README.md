@@ -116,3 +116,26 @@ across restart and cannot be cleared by supplying `revoked: false`. Key
 rotation, grant changes, and trust restoration are intentionally not exposed
 as automatic runtime operations; they require a separately reviewed operator
 workflow.
+
+
+## Local status dashboard
+
+Run the separate read-only status server from the repository root:
+
+```sh
+python -m prototypes.federation.status --db ./venice-oracle.sqlite --port 8766
+```
+
+Open http://127.0.0.1:8766/. The server binds to loopback only and opens the
+SQLite database in read-only mode. It reports the local identity pin, peer
+pins, bilateral agreements, memberships, grant scopes/expiry, inbound sync
+freshness, preserved conflicts, and recent governance events. It has no
+enrollment or mutation routes.
+
+## Current runtime boundary
+
+The federation WSGI app and HTTP client are embeddable components; this branch
+does not yet provide a production service launcher or key-management daemon.
+The local dashboard has its own loopback launcher. Live network deployment
+requires an operator-managed Ed25519 key, secure WSGI hosting/TLS, rate limits,
+backup/restore procedures, and independent interoperability review.
