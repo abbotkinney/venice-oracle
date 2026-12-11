@@ -56,6 +56,7 @@ class FederationRuntimeTests(unittest.TestCase):
         grants = [
             (local_peer_id, "federation.export", "namespace", NAMESPACE),
             (local_peer_id, "assertion.append", "namespace", NAMESPACE),
+            (local_peer_id, "assertion.read", "namespace", NAMESPACE),
             (remote_peer_id, "federation.import", "namespace", NAMESPACE),
             (remote_peer_id, "federation.lifecycle.revoke", "namespace", NAMESPACE),
             ("urn:venice:authority:a", "assertion.revoke", "namespace", NAMESPACE),
@@ -102,7 +103,7 @@ class FederationRuntimeTests(unittest.TestCase):
 
     def test_revoked_persisted_import_grant_denies_exchange(self):
         self.a.append_assertion(envelope("authority-denied"))
-        self.b_authority.revoke("oracle-b:fixture:2", issuer_id="owner:local", reason="import scope withdrawn")
+        self.b_authority.revoke("oracle-b:fixture:3", issuer_id="owner:local", reason="import scope withdrawn")
         with self.assertRaises(FederationError):
             self.a.synchronize(self.b)
 
