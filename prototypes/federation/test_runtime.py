@@ -148,6 +148,19 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             self.b.receive_bundle(bundle)
 
+    def test_peer_sync_freshness_expires_after_partition(self):
+        self.a_store.add_assertion(envelope("freshness"))
+        self.a.synchronize(self.b)
+        self.assertTrue(self.a.peer_status("oracle-b")["fresh"])
+        self.a.clock = lambda: 1796860800 + 301
+        self.assertFalse(self.a.peer_status("oracle-b")["fresh"])
+
+    def test_incompatible_protocol_version_is_rejected(self):
+        challenge = self.a.create_challenge("oracle-b")
+        challenge["protocol_version"] = "oracle-federation/99"
+        with self.assertRaises(FederationError):
+            self.b.accept_challenge(challenge)
+
     def test_protocol_version_is_explicit(self):
         self.assertEqual(PROTOCOL_VERSION, "oracle-federation/0.1")
         descriptor = self.a.descriptor()
