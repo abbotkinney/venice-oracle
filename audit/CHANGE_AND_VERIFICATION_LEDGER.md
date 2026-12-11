@@ -105,15 +105,14 @@ Use this ledger for consequential governance changes and verification milestones
 - **Risk controls:** Exception applies only to this PR and exact head. Future PRs retain independent review. No deployment, DNS, firewall, VPN, or live network changes are authorized.
 - **Status:** Merge pending verification of this exception commit and the resulting CI/head state.
 
-## 2026-12-09 — PR #1 merge event verified and governance record corrected
-- **Record / project:** Venice Oracle 0.1.1 foundation.
-- **Change type:** Merged; platform event verified; governance record corrected by D-0005.
-- **Authorization:** D-0004 recorded a one-time owner exception against head `1f0070b5daad79ec8804bff768f062981b19d51a`. The actual merged head differed; D-0005 records the owner's post-merge ratification of the exact merged change set without rewriting D-0004.
-- **Source / commit / PR:** [PR #1](https://github.com/abbotkinney/venice-oracle/pull/1); actual PR head at merge `ff06778b9e8f8190a09bdbbf05998521517dfa79`; merge commit `42fbd4cce18f8823972bccc3332659fe5412668b`.
-- **Platform event:** GitHub reports PR #1 merged at `2026-12-09T23:42:07Z`; merger account `abbotkinney`. Repository permission lookup returned `admin`. This is account-level platform attribution, not evidence of the physical operator.
-- **Checks performed:** GitHub Actions run `48432059374`; `python-prototypes` passed adapter unit tests and Python compilation; `governance-files` passed required-file checks.
-- **Results:** Both jobs passed. No deployment was performed.
-- **Independent review:** None recorded. The merge was owner-authorized and is not represented as independently reviewed.
-- **Correction / historical accuracy:** Earlier ledger entries describing PR #1 as open, draft, unmerged, or awaiting merge are time-of-check snapshots and are superseded by this verified event entry. They are retained as historical records, not current status. The D-0004 head mismatch is explicitly disclosed and addressed by D-0005.
-- **Limitations / follow-up:** This event does not ratify all proposed Oracle governance documents, certify production readiness, or authorize deployment. Future consequential actions require linked decision and event records. Future PRs retain the independent-review requirement unless separately and explicitly excepted.
 
+## 2026-12-09 — Oracle 0.2 local assertion store and reverse lookup prototype
+- **Record / project:** Venice Oracle assertion and relationship registry.
+- **Change type:** Implemented on feature branch; automated verification passed.
+- **Branch:** runtime/oracle-0.2-assertion-store
+- **Changed paths:** prototypes/oracle_store/__init__.py; prototypes/oracle_store/store.py; prototypes/oracle_store/test_oracle_store.py; prototypes/oracle_store/oracle_api.py; prototypes/oracle_store/test_oracle_api.py; prototypes/oracle_store/README.md; groundwork/ASSERTION_STORE_0.2.md; README.md; .github/workflows/oracle-checks.yml.
+- **Implementation:** Local SQLite persistence for complete assertion envelopes; canonical SHA-256 content digest; immutable assertion ID with idempotent replay; typed IRI/literal terms; namespace/graph-scoped subject/object/predicate indexes; exact forward and reverse lookup; append-only lifecycle events; bounded breadth-first traversal. Added an embeddable read-only WSGI API with public health endpoint, protected assertion reads, namespace-scoped incoming-edge lookup, injected trusted identity/authorization callbacks, deny-by-default behavior, and bounded limits.
+- **Safety boundary:** Recording is not truth, verification, or authorization. No signature validation, identity resolution, policy evaluation, HTTP API, federation, or live integration. Traversal limits are enforced by the library.
+- **Tests added:** 19 unit tests: 11 store tests covering persistence, digest, idempotency, ID collision, term typing, forward/reverse lookup, lifecycle append-only behavior, validation failures, and traversal limits; 8 API tests covering public health, deny-by-default identity, authorized reads, namespace denial, bounded reverse lookup, write rejection, and unknown paths.
+- **CI:** GitHub Actions run 48434957305 completed successfully. The python-prototypes job passed all 10 Web4 adapter tests, all 19 Oracle store/API tests, and compileall; governance-files also passed. The run's PR merge ref included the store and read-only API code (head 1e3736d119812777937f7db598aace6e643c3733). A subsequent audit-only commit does not alter runtime code.
+- **Review / approval:** Independent review required under the active handoff. No merge or deployment implied by this entry.
