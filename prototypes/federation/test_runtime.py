@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -80,6 +82,45 @@ class FederationRuntimeTests(unittest.TestCase):
         self.b.receive_bundle(bundle)
         with self.assertRaises(FederationError):
             self.b.receive_bundle(bundle)
+
+    def test_consumed_bundle_replay_survives_store_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "oracle-b.sqlite3"
+            persistent_store = OracleAssertionStore(path)
+            receiver = FederationNode(
+                persistent_store, peer_id="oracle-b", key_id="key-b",
+                private_key=self.b_key, owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a",
+                    "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE],
+                    "revoke_namespaces": [NAMESPACE],
+                }},
+            )
+            self.a_store.add_assertion(envelope("durable-replay"))
+            challenge = self.a.create_challenge("oracle-b")
+            acknowledgement = receiver.accept_challenge(challenge)
+            self.a.verify_challenge_ack("oracle-b", challenge, acknowledgement)
+            bundle = self.a._make_bundle("oracle-b", challenge["nonce"])
+            receiver.receive_bundle(bundle)
+            persistent_store.close()
+
+            reopened_store = OracleAssertionStore(path)
+            reopened = FederationNode(
+                reopened_store, peer_id="oracle-b", key_id="key-b",
+                private_key=self.b_key, owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a",
+                    "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE],
+                    "revoke_namespaces": [NAMESPACE],
+                }},
+            )
+            try:
+                with self.assertRaises(FederationError):
+                    reopened.receive_bundle(bundle)
+            finally:
+                reopened_store.close()
 
     def test_stale_or_unpinned_identity_is_rejected(self):
         wrong = Ed25519PrivateKey.generate()
