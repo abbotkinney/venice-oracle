@@ -56,7 +56,12 @@ are checked against the persistent authority-grant registry: assertion append,
 federation export/import, peer revocation, and lifecycle revocation each need
 an exact principal/action/resource grant with an active validity interval. SRR reads use `assertion.read` grants; SRR writes check the reporter's `assertion.append` grant and the local node's signing grant. Low-level unsigned store inserts remain local-only and cannot be exported.
 Grant creation and expiry/revocation produce governance events validated
-against the shared event schema. The configured local owner principal is a
+against the shared event schema. Before a terminal assertion lifecycle event
+is exported, the runtime requires a matching governance receipt and verifies
+the retained grant was valid at the event time. Receivers apply only `revoked`
+when both local namespace scope and a local `federation.lifecycle.revoke`
+grant allow it; otherwise they preserve the assertion as a claim and ignore
+the remote lifecycle state. The configured local owner principal is a
 bootstrap trust boundary tied to local configuration and database access; it
 is not cryptographic proof of the human operator.
 
