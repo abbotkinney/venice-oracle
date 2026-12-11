@@ -57,13 +57,16 @@ class OracleStore:
         CREATE TABLE IF NOT EXISTS memberships(federation_id TEXT NOT NULL REFERENCES federations(federation_id),peer_id TEXT NOT NULL REFERENCES peers(peer_id),status TEXT NOT NULL CHECK(status IN ('pending','active','revoked')),joined_at TEXT NOT NULL,PRIMARY KEY(federation_id,peer_id));
         CREATE TABLE IF NOT EXISTS authority_grants(grant_id TEXT PRIMARY KEY,principal_id TEXT NOT NULL,action TEXT NOT NULL,resource_type TEXT NOT NULL,resource_id TEXT NOT NULL,issuer_id TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','revoked','expired')),not_before TEXT NOT NULL,expires_at TEXT NOT NULL,created_at TEXT NOT NULL,revoked_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_grants_check ON authority_grants(principal_id,action,resource_type,resource_id,status);
-        CREATE TABLE IF NOT EXISTS assertions(seq INTEGER PRIMARY KEY AUTOINCREMENT,assertion_id TEXT NOT NULL UNIQUE,namespace TEXT NOT NULL,graph_id TEXT NOT NULL,subject TEXT NOT NULL,predicate TEXT NOT NULL,object_json TEXT NOT NULL,object_key TEXT NOT NULL,provenance_json TEXT NOT NULL,origin_peer TEXT NOT NULL,content_digest TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS assertions(seq INTEGER PRIMARY KEY AUTOINCREMENT,assertion_id TEXT NOT NULL UNIQUE,namespace TEXT NOT NULL,graph_id TEXT NOT NULL,subject TEXT NOT NULL,predicate TEXT NOT NULL,object_json TEXT NOT NULL,object_key TEXT NOT NULL,provenance_json TEXT NOT NULL,origin_peer TEXT NOT NULL,origin_signature TEXT,content_digest TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_assertion_subject ON assertions(namespace,graph_id,subject,seq);
         CREATE INDEX IF NOT EXISTS idx_assertion_reverse ON assertions(namespace,graph_id,object_key,seq);
         CREATE INDEX IF NOT EXISTS idx_assertion_predicate ON assertions(namespace,graph_id,predicate,seq);
         CREATE TABLE IF NOT EXISTS lifecycle_events(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE,event_type TEXT NOT NULL,subject_id TEXT NOT NULL,payload_json TEXT NOT NULL,recorded_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS sync_receipts(peer_id TEXT NOT NULL,namespace TEXT NOT NULL,assertion_id TEXT NOT NULL,received_at TEXT NOT NULL,PRIMARY KEY(peer_id,namespace,assertion_id));
         """)
+        columns={row["name"] for row in self.db.execute("PRAGMA table_info(assertions)").fetchall()}
+        if "origin_signature" not in columns:
+            self.db.execute("ALTER TABLE assertions ADD COLUMN origin_signature TEXT")
         self.db.commit()
     def close(self): self.db.close()
     def _event(self, kind, subject, payload, actor="local-runtime", scope=None, grant_id=None):
@@ -154,27 +157,28 @@ class OracleStore:
         return None
     def authorize(self, principal_id, action, namespace, now=None):
         return self._matching_grant(principal_id,action,namespace,now) is not None
-    def append_assertion(self, *, principal_id, namespace, graph_id, subject, predicate, object_term, provenance, assertion_id=None):
+    def append_assertion(self, *, identity, principal_id, namespace, graph_id, subject, predicate, object_term, provenance, assertion_id=None):
         grant=self._matching_grant(principal_id,"assertion.append",namespace)
         if not grant: raise FederationError("authority denied: assertion.append")
+        if not isinstance(identity,Identity) or identity.peer_id != self.local_peer_id: raise FederationError("assertion signer must be this Oracle node identity")
         if not all(isinstance(x,str) and x for x in (namespace,graph_id,subject,predicate)): raise FederationError("namespace, graph, subject and predicate required")
         if not isinstance(object_term,dict) or object_term.get("kind") not in ("iri","literal") or "value" not in object_term: raise FederationError("object must be a typed IRI or literal")
         if not isinstance(provenance,dict) or not provenance.get("source"): raise FederationError("provenance.source required")
-        record={"namespace":namespace,"graph_id":graph_id,"subject":subject,"predicate":predicate,"object":object_term,"provenance":provenance,"origin_peer":principal_id}
-        content_digest=digest(record); identifier=assertion_id or "urn:venice:oracle:assertion:"+content_digest
+        record={"namespace":namespace,"graph_id":graph_id,"subject":subject,"predicate":predicate,"object":object_term,"provenance":provenance,"origin_peer":identity.peer_id}
+        content_digest=digest(record); origin_signature=identity.sign(record); identifier=assertion_id or "urn:venice:oracle:assertion:"+content_digest
         with self.db:
             old=self.db.execute("SELECT content_digest FROM assertions WHERE assertion_id=?",(identifier,)).fetchone()
             if old:
                 if old["content_digest"]!=content_digest: raise FederationError("assertion ID collision")
                 return identifier
             now=utc_now(); obj=canonical(object_term).decode()
-            self.db.execute("INSERT INTO assertions(assertion_id,namespace,graph_id,subject,predicate,object_json,object_key,provenance_json,origin_peer,content_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (identifier,namespace,graph_id,subject,predicate,obj,obj,canonical(provenance).decode(),principal_id,content_digest,now))
+            self.db.execute("INSERT INTO assertions(assertion_id,namespace,graph_id,subject,predicate,object_json,object_key,provenance_json,origin_peer,origin_signature,content_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (identifier,namespace,graph_id,subject,predicate,obj,obj,canonical(provenance).decode(),identity.peer_id,origin_signature,content_digest,now))
             self._event("assertion.appended",identifier,{"namespace":namespace,"digest":content_digest,"origin_peer":principal_id},actor=principal_id,scope=namespace,grant_id=grant["grant_id"])
         return identifier
     @staticmethod
     def _row(row):
-        return {"assertion_id":row["assertion_id"],"namespace":row["namespace"],"graph_id":row["graph_id"],"subject":row["subject"],"predicate":row["predicate"],"object":json.loads(row["object_json"]),"provenance":json.loads(row["provenance_json"]),"origin_peer":row["origin_peer"],"content_digest":row["content_digest"],"created_at":row["created_at"]}
+        return {"assertion_id":row["assertion_id"],"namespace":row["namespace"],"graph_id":row["graph_id"],"subject":row["subject"],"predicate":row["predicate"],"object":json.loads(row["object_json"]),"provenance":json.loads(row["provenance_json"]),"origin_peer":row["origin_peer"],"origin_signature":row["origin_signature"],"content_digest":row["content_digest"],"created_at":row["created_at"]}
     def reverse_lookup(self, namespace, object_term, graph_id=None, limit=100):
         if not 1<=limit<=500: raise FederationError("limit must be 1..500")
         sql="SELECT * FROM assertions WHERE namespace=? AND object_key=?"; args=[namespace,canonical(object_term).decode()]
@@ -224,13 +228,21 @@ class OracleStore:
                 obj=item["object"]
                 record={"namespace":item["namespace"],"graph_id":item["graph_id"],"subject":item["subject"],"predicate":item["predicate"],"object":obj,"provenance":item["provenance"],"origin_peer":item["origin_peer"]}
                 if digest(record)!=item.get("content_digest"): raise FederationError("assertion digest mismatch")
+                origin=item.get("origin_peer")
+                origin_record=self.db.execute("SELECT public_key,status FROM peers WHERE peer_id=?",(origin,)).fetchone()
+                if not origin_record or origin_record["status"]!="active": raise FederationError("assertion origin identity is not trusted and active")
+                try:
+                    origin_key=Ed25519PublicKey.from_public_bytes(base64.b64decode(origin_record["public_key"],validate=True))
+                    origin_key.verify(base64.b64decode(item["origin_signature"],validate=True),canonical(record))
+                except (ValueError,InvalidSignature,KeyError) as exc:
+                    raise FederationError("origin assertion signature verification failed") from exc
                 old=self.db.execute("SELECT content_digest FROM assertions WHERE assertion_id=?",(item["assertion_id"],)).fetchone()
                 if old:
                     if old["content_digest"]!=item["content_digest"]: raise FederationError("replication ID collision")
                     continue
                 obj_json=canonical(obj).decode()
-                self.db.execute("INSERT INTO assertions(assertion_id,namespace,graph_id,subject,predicate,object_json,object_key,provenance_json,origin_peer,content_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                    (item["assertion_id"],namespace,item["graph_id"],item["subject"],item["predicate"],obj_json,obj_json,canonical(item["provenance"]).decode(),item["origin_peer"],item["content_digest"],item["created_at"]))
+                self.db.execute("INSERT INTO assertions(assertion_id,namespace,graph_id,subject,predicate,object_json,object_key,provenance_json,origin_peer,origin_signature,content_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (item["assertion_id"],namespace,item["graph_id"],item["subject"],item["predicate"],obj_json,obj_json,canonical(item["provenance"]).decode(),item["origin_peer"],item["origin_signature"],item["content_digest"],item["created_at"]))
                 self.db.execute("INSERT OR IGNORE INTO sync_receipts VALUES(?,?,?,?)",(sender,namespace,item["assertion_id"],utc_now()))
                 self._event("assertion.replicated",item["assertion_id"],{"sender_peer":sender,"namespace":namespace},actor=sender,scope=namespace,grant_id=grant["grant_id"])
                 imported+=1
