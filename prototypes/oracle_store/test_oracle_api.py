@@ -90,6 +90,24 @@ class OracleApiTests(unittest.TestCase):
         app = create_app(
             self.store, principal_resolver=lambda _env: "kernel", authority=authority,
         )
+        authority.grant(
+            grant_id="api-relationship-read", principal_id="kernel", action="relationship.read",
+            resource_type="namespace", resource_id="urn:venice:namespace:test",
+            issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
+            authority_evidence=["owner approval fixture"], evidence=["API relationship read grant"],
+        )
+        status_app = create_app(
+            self.store, principal_resolver=lambda _env: "kernel", authority=authority,
+        )
+        captured_relationship = {}
+        relationship_body = b"".join(status_app(
+            {"REQUEST_METHOD":"GET","PATH_INFO":"/v1/relationships/incoming",
+             "QUERY_STRING":"target=urn%3Avenice%3Anode%3Ab&namespace_id=urn%3Avenice%3Anamespace%3Atest"},
+            lambda status, headers: captured_relationship.update(status=status),
+        ))
+        self.assertEqual(captured_relationship["status"], "200 OK")
+        self.assertEqual(json.loads(relationship_body)["count"], 1)
+
         captured = {}
         body = b"".join(app(
             {"REQUEST_METHOD":"GET","PATH_INFO":"/v1/assertions/urn:venice:assertion:a","QUERY_STRING":""},
