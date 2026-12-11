@@ -7,8 +7,8 @@ class FederationRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.a_id, self.b_id = Identity.generate("peer:a"), Identity.generate("peer:b")
-        self.a = OracleStore(Path(self.tmp.name) / "a.sqlite")
-        self.b = OracleStore(Path(self.tmp.name) / "b.sqlite")
+        self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a")
+        self.b = OracleStore(Path(self.tmp.name) / "b.sqlite", local_peer_id="peer:b")
         self.a.register_peer("peer:b", self.b_id.public_key_b64())
         self.b.register_peer("peer:a", self.a_id.public_key_b64())
         self.a.approve_peer("peer:b"); self.b.approve_peer("peer:a")
@@ -29,14 +29,14 @@ class FederationRuntimeTests(unittest.TestCase):
             subject="peer:a", predicate="peer:provides", object_term={"kind":"iri","value":"service:voice"},
             provenance={"source":"owner-record","evidence":"test"})
         self.assertEqual(self.a.reverse_lookup("venice:public", {"kind":"iri","value":"service:voice"})[0]["assertion_id"], aid)
-        self.a.close(); self.a = OracleStore(Path(self.tmp.name) / "a.sqlite")
+        self.a.close(); self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a")
         self.assertEqual(len(self.a.list_assertions("venice:public")), 1)
 
     def test_two_node_signed_replication_and_idempotent_replay(self):
         self.a.append_assertion(principal_id="peer:a", namespace="venice:public", graph_id="g",
             subject="peer:a", predicate="peer:knows", object_term={"kind":"iri","value":"peer:b"},
             provenance={"source":"owner-record","evidence":"test"})
-        bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public")
+        bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
         self.assertEqual(self.b.import_bundle(bundle, signature), 1)
         self.assertEqual(self.b.import_bundle(bundle, signature), 0)
         self.assertEqual(len(self.b.reverse_lookup("venice:public", {"kind":"iri","value":"peer:b"})), 1)
@@ -47,7 +47,7 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError): self.b.import_bundle(bundle, signature)
 
     def test_revoked_peer_cannot_import(self):
-        bundle, signature = self.b.export_bundle(self.b_id, "peer:a", "venice:public")
+        bundle, signature = self.b.export_bundle(self.b_id, "peer:a", "venice:public", "fed:venice")
         self.a.revoke_peer("peer:b", "test")
         with self.assertRaises(FederationError): self.a.import_bundle(bundle, signature)
 
