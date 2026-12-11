@@ -149,6 +149,80 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             revoked.accept_challenge(self.a.create_challenge("oracle-b"))
 
+    def test_peer_pin_and_scope_agreement_are_persisted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "oracle.sqlite3"
+            store = OracleAssertionStore(path)
+            node = FederationNode(
+                store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
+                owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE], "revoke_namespaces": [],
+                }},
+            )
+            row = store.db.execute(
+                "SELECT key_id,namespaces_json,revoke_namespaces_json,revoked FROM federation_peer_pins WHERE peer_id='oracle-a'"
+            ).fetchone()
+            self.assertEqual(row["key_id"], "key-a")
+            self.assertEqual(row["revoked"], 0)
+            store.close()
+            reopened_store = OracleAssertionStore(path)
+            reopened = FederationNode(
+                reopened_store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
+                owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE], "revoke_namespaces": [],
+                }},
+            )
+            try:
+                self.assertEqual(reopened.peer_pin_history("oracle-a")[0]["event_type"], "pinned")
+            finally:
+                reopened_store.close()
+
+    def test_peer_revocation_is_durable_and_sticky(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "oracle.sqlite3"
+            store = OracleAssertionStore(path)
+            config = {"oracle-a": {
+                "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
+                "namespaces": [NAMESPACE], "revoke_namespaces": [],
+            }}
+            node = FederationNode(
+                store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
+                owned_namespaces=[NAMESPACE], trusted_peers=config,
+            )
+            node.revoke_peer("oracle-a", actor_ref="owner:local", reason="owner withdrew federation trust")
+            store.close()
+            reopened_store = OracleAssertionStore(path)
+            reopened = FederationNode(
+                reopened_store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
+                owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE], "revoke_namespaces": [],
+                }},
+            )
+            try:
+                self.assertTrue(reopened.trusted_peers["oracle-a"]["revoked"])
+                self.assertEqual(reopened.peer_pin_history("oracle-a")[-1]["event_type"], "revoked")
+                with self.assertRaises(FederationError):
+                    reopened.accept_challenge(self.a.create_challenge("oracle-b"))
+            finally:
+                reopened_store.close()
+
+    def test_existing_peer_pin_cannot_be_silently_replaced(self):
+        with self.assertRaises(FederationError):
+            FederationNode(
+                self.b_store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
+                owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a-rotated", "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE], "revoke_namespaces": [NAMESPACE],
+                }},
+            )
+
     def test_invalid_peer_configuration_types_are_rejected(self):
         with self.assertRaises(FederationError):
             FederationNode(
