@@ -75,7 +75,8 @@ class OracleAuthorityRegistry:
 
     def _record_event(self, event_type: str, subject_id: str, *, actor: str,
                       grant_id: str | None, scope: str, details: str,
-                      evidence_value: str) -> dict[str, Any]:
+                      evidence_value: str, actor_type: str | None = None,
+                      authority_basis: str = "configured-local-owner-bootstrap") -> dict[str, Any]:
         occurred = _now()
         event_id = "urn:venice:oracle:event:" + uuid.uuid4().hex
         event = {
@@ -85,9 +86,9 @@ class OracleAuthorityRegistry:
             "occurred_at": occurred,
             "recorded_at": occurred,
             "subject": {"kind": "authority", "id": subject_id},
-            "actor": {"principal": actor, "principal_type": self.owner_principal_type},
+            "actor": {"principal": actor, "principal_type": actor_type or self.owner_principal_type},
             "authority": {
-                "basis": "configured-local-owner-bootstrap",
+                "basis": authority_basis,
                 "scope": scope,
                 "grant_id": grant_id,
                 "policy_id": None,
@@ -192,8 +193,8 @@ class OracleAuthorityRegistry:
             )
         return record
 
-    def authorize(self, principal_id: str, action: str, resource_type: str,
-                  resource_id: str, *, now: str | None = None) -> bool:
+    def matching_grant(self, principal_id: str, action: str, resource_type: str,
+                       resource_id: str, *, now: str | None = None) -> dict[str, Any] | None:
         instant = _instant(now or _now())
         rows = self.db.execute(
             """SELECT grant_json FROM authority_grants
@@ -207,15 +208,59 @@ class OracleAuthorityRegistry:
             validity = record["validity"]
             try:
                 if _instant(validity["not_before"]) <= instant < _instant(validity["expires_at"]):
-                    return True
+                    return record
             except (KeyError, ValueError, TypeError):
                 continue
-        return False
+        return None
+
+    def authorize(self, principal_id: str, action: str, resource_type: str,
+                  resource_id: str, *, now: str | None = None) -> bool:
+        return self.matching_grant(principal_id, action, resource_type, resource_id, now=now) is not None
 
     def require(self, principal_id: str, action: str, resource_type: str,
-                resource_id: str, *, now: str | None = None) -> None:
-        if not self.authorize(principal_id, action, resource_type, resource_id, now=now):
+                resource_id: str, *, now: str | None = None) -> str:
+        record = self.matching_grant(principal_id, action, resource_type, resource_id, now=now)
+        if record is None:
             raise AuthorityError("authority denied: " + action + " on " + resource_type + ":" + resource_id)
+        return record["authority_id"]
+
+    def record_event(self, event_type: str, subject_kind: str, subject_id: str, *,
+                     actor: str, actor_type: str = "service", authority_basis: str,
+                     scope: str, grant_id: str | None = None,
+                     details: str, evidence_value: str) -> dict[str, Any]:
+        allowed = {
+            "peer.registered", "peer.approved", "peer.revoked",
+            "federation.created", "federation.membership_changed",
+            "assertion.appended", "assertion.replicated", "federation.bundle.exported",
+        }
+        if event_type not in allowed:
+            raise AuthorityError("unsupported governance event type")
+        if not all(isinstance(v, str) and v for v in (subject_kind, subject_id, actor, authority_basis, scope, details, evidence_value)):
+            raise AuthorityError("governance event fields must be non-empty strings")
+        occurred = _now()
+        event_id = "urn:venice:oracle:event:" + uuid.uuid4().hex
+        event = {
+            "schema_version": "0.1", "event_id": event_id, "event_type": event_type,
+            "occurred_at": occurred, "recorded_at": occurred,
+            "subject": {"kind": subject_kind, "id": subject_id},
+            "actor": {"principal": actor, "principal_type": actor_type},
+            "authority": {"basis": authority_basis, "scope": scope, "grant_id": grant_id,
+                          "policy_id": None, "policy_version": None},
+            "decision_ref": None,
+            "source": {"system": "venice-oracle-runtime", "event_id": event_id},
+            "evidence": [{"kind": "runtime-event", "value": evidence_value, "trust": "source_reported"}],
+            "outcome": {"state": event_type.rsplit(".", 1)[-1], "verification": "not_checked", "details": details},
+            "review": {"status": "pending", "reviewer": None, "reviewed_commit": None, "evidence_ref": None},
+            "deployment": {"status": "not_deployed", "environment": None, "evidence_ref": None},
+            "correlation": {"command_id": None, "causation_id": None, "correlation_id": None},
+        }
+        validate(event, self.event_schema, format_checker=FormatChecker())
+        with self.db:
+            self.db.execute(
+                "INSERT INTO governance_events(event_id,event_type,subject_id,event_json,recorded_at) VALUES(?,?,?,?,?)",
+                (event_id, event_type, subject_id, _canonical(event), occurred),
+            )
+        return event
 
     def list_grants(self) -> list[dict[str, Any]]:
         rows = self.db.execute("SELECT grant_json FROM authority_grants ORDER BY created_at,grant_id").fetchall()
