@@ -28,13 +28,20 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
                 issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
                 authority_evidence=["synthetic local owner fixture"], evidence=["unit test grant"],
             )
+        for namespace in ("urn:ns:a", "urn:ns:b"):
+            self.authority.grant(
+                grant_id="read:" + namespace, principal_id="urn:kernel:local",
+                action="assertion.read", resource_type="namespace", resource_id=namespace,
+                issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
+                authority_evidence=["synthetic local owner fixture"], evidence=["unit test grant"],
+            )
         self.authority.grant(
             grant_id="revoke:urn:ns:a", principal_id="urn:authority:local",
             action="assertion.revoke", resource_type="namespace", resource_id="urn:ns:a",
             issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
             authority_evidence=["synthetic local owner fixture"], evidence=["unit test grant"],
         )
-        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.store.add_assertion, max_query_limit=10)
+        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.store.add_assertion, principal_id="urn:kernel:local", max_query_limit=10)
 
     def tearDown(self):
         self.store.close()
@@ -82,11 +89,18 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
         self.assertEqual(historical[0]["lifecycle"], "revoked")
 
     def test_srr_writes_fail_closed_without_authority_registry(self):
-        unguarded = SrrCompatibilityAdapter(self.store, authority=self.authority)
+        unguarded = SrrCompatibilityAdapter(self.store, authority=self.authority, principal_id="urn:kernel:local")
         with self.assertRaises(SrrCompatibilityError):
             unguarded.add(self.assertion())
         with self.assertRaises(SrrCompatibilityError):
             unguarded.revoke("a1", "urn:authority:local", "not authorized")
+
+    def test_namespace_read_requires_exact_reader_grant(self):
+        untrusted = SrrCompatibilityAdapter(
+            self.store, authority=self.authority, principal_id="urn:kernel:untrusted",
+        )
+        with self.assertRaises(SrrCompatibilityError):
+            untrusted.by_object(iri("urn:resource:radio"), namespace_id="urn:ns:a")
 
     def test_revoked_authority_grant_blocks_future_writes(self):
         self.authority.revoke("append:urn:ns:a", issuer_id="owner:local", reason="test revocation")
@@ -102,7 +116,7 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
         self.store.close()
         self.store = OracleAssertionStore(self.path)
         self.authority = OracleAuthorityRegistry(self.store, owner_principal_id="owner:local")
-        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.store.add_assertion)
+        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.store.add_assertion, principal_id="urn:kernel:local")
         self.assertEqual(len(self.srr.by_object(iri("urn:resource:radio"), namespace_id="urn:ns:a")), 1)
 
 
