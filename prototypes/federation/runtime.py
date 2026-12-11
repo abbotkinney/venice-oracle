@@ -608,9 +608,10 @@ class FederationNode:
 
     def _make_bundle(self, remote_peer_id: str, nonce: str) -> dict[str, Any]:
         records = []
+        export_grants = {}
         for namespace in sorted(self.owned_namespaces):
             try:
-                self.authority.require(self.peer_id, "federation.export", "namespace", namespace)
+                export_grants[namespace] = self.authority.require(self.peer_id, "federation.export", "namespace", namespace)
             except AuthorityError as exc:
                 raise FederationError(str(exc)) from exc
             rows = self.store.find(namespace_id=namespace, limit=self.max_batch + 1)
@@ -626,12 +627,21 @@ class FederationNode:
                     "current_status": current_status,
                     "lifecycle_history": self.store.lifecycle_history(row["assertion_id"]),
                 })
-        return _sign(self.private_key, {
+        bundle = _sign(self.private_key, {
             "message_type": "assertion_bundle", "protocol_version": PROTOCOL_VERSION,
             "sender_id": self.peer_id, "receiver_id": remote_peer_id, "nonce": nonce,
             "issued_at": int(self.clock()), "descriptor": self.descriptor(),
             "records": records,
         })
+        for namespace, grant_id in export_grants.items():
+            self.authority.record_event(
+                "federation.bundle.exported", "peer", remote_peer_id, actor=self.peer_id,
+                actor_type="service", authority_basis="owner-issued federation.export grant",
+                scope="namespace:" + namespace, grant_id=grant_id,
+                details="Signed assertion bundle prepared for a pinned federation peer.",
+                evidence_value="sha256:" + hashlib.sha256(canonical_json(bundle)).hexdigest(),
+            )
+        return bundle
 
     def receive_bundle(self, bundle: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(bundle, Mapping):
@@ -680,7 +690,7 @@ class FederationNode:
             if not isinstance(namespace, str) or not namespace or namespace not in allowed:
                 raise FederationError("peer is not authorized to publish this namespace")
             try:
-                self.authority.require(peer_id, "federation.import", "namespace", namespace)
+                import_grant_id = self.authority.require(peer_id, "federation.import", "namespace", namespace)
             except AuthorityError as exc:
                 raise FederationError(str(exc)) from exc
             incoming_status = item.get("current_status")
@@ -696,9 +706,9 @@ class FederationNode:
             initial_status = validated["lifecycle"]["assertion_status"]
             if initial_status != "recorded" and namespace not in config["revoke_namespaces"]:
                 raise FederationError("peer cannot import a pre-revoked assertion in this namespace")
-            prepared.append((validated, incoming_status, namespace, incoming_digest, item.get("lifecycle_history", [])))
+            prepared.append((validated, incoming_status, namespace, incoming_digest, item.get("lifecycle_history", []), import_grant_id))
 
-        for envelope, incoming_status, namespace, digest, history in prepared:
+        for envelope, incoming_status, namespace, digest, history, import_grant_id in prepared:
             assertion_id = envelope["assertion_id"]
             try:
                 local = self.store.get_assertion(assertion_id)
@@ -706,6 +716,13 @@ class FederationNode:
                 self.store.add_assertion(envelope)
                 inserted += 1
                 local = self.store.get_assertion(assertion_id)
+                self.authority.record_event(
+                    "assertion.replicated", "assertion", assertion_id, actor=peer_id,
+                    actor_type="service", authority_basis="owner-issued federation.import grant",
+                    scope="namespace:" + namespace, grant_id=import_grant_id,
+                    details="Assertion replicated from a pinned peer; provenance remains a claim.",
+                    evidence_value=digest,
+                )
             else:
                 if local["integrity"]["content_digest"] != digest:
                     with self.store.db:
@@ -725,11 +742,19 @@ class FederationNode:
                 )
                 if can_revoke and incoming_status in TERMINAL_STATUSES and local_status not in TERMINAL_STATUSES:
                     refs = [str(event.get("event_id")) for event in history if event.get("event_id") is not None]
+                    revoke_grant_id = self.authority.require(peer_id, "federation.lifecycle.revoke", "namespace", namespace)
                     self.store.append_lifecycle_event(
                         assertion_id, incoming_status, event_type="federated_lifecycle",
                         actor_ref="peer:" + peer_id,
                         reason="authorized namespace lifecycle update received through signed federation bundle",
                         evidence_refs=refs[:32],
+                    )
+                    self.authority.record_event(
+                        "assertion.revoked", "assertion", assertion_id, actor=peer_id,
+                        actor_type="service", authority_basis="owner-issued federation.lifecycle.revoke grant",
+                        scope="namespace:" + namespace, grant_id=revoke_grant_id,
+                        details="Terminal lifecycle state applied from an authorized peer.",
+                        evidence_value=digest,
                     )
                     lifecycle_applied += 1
                 else:
@@ -756,6 +781,13 @@ class FederationNode:
                 "protocol_version=excluded.protocol_version,last_bundle_digest=excluded.last_bundle_digest",
                 (peer_id, now, PROTOCOL_VERSION, bundle_digest),
             )
+        self.authority.record_event(
+            "federation.bundle.imported", "peer", peer_id, actor=peer_id,
+            actor_type="service", authority_basis="owner-issued federation.import grant",
+            scope="peer:" + peer_id,
+            details="Signed bundle accepted after handshake, replay, signature and namespace checks.",
+            evidence_value=bundle_digest,
+        )
         return {
             "peer_id": peer_id, "inserted": inserted, "duplicates": duplicates,
             "lifecycle_applied": lifecycle_applied, "lifecycle_ignored": lifecycle_ignored,
