@@ -9,13 +9,16 @@ class FederationRuntimeTests(unittest.TestCase):
         self.a_id, self.b_id = Identity.generate("peer:a"), Identity.generate("peer:b")
         self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a")
         self.b = OracleStore(Path(self.tmp.name) / "b.sqlite", local_peer_id="peer:b")
+        self.a.register_peer("peer:a", self.a_id.public_key_b64())
         self.a.register_peer("peer:b", self.b_id.public_key_b64())
         self.b.register_peer("peer:a", self.a_id.public_key_b64())
-        self.a.approve_peer("peer:b"); self.b.approve_peer("peer:a")
+        self.b.register_peer("peer:b", self.b_id.public_key_b64())
+        self.a.approve_peer("peer:a"); self.a.approve_peer("peer:b")
+        self.b.approve_peer("peer:a"); self.b.approve_peer("peer:b")
         self.a.create_federation("fed:venice", "Venice federation")
         self.b.create_federation("fed:venice", "Venice federation")
-        self.a.set_membership("fed:venice", "peer:b")
-        self.b.set_membership("fed:venice", "peer:a")
+        self.a.set_membership("fed:venice", "peer:a"); self.a.set_membership("fed:venice", "peer:b")
+        self.b.set_membership("fed:venice", "peer:a"); self.b.set_membership("fed:venice", "peer:b")
         self.a.grant_authority("a-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
         self.b.grant_authority("b-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
         self.a.grant_authority("a-import-b", "peer:b", "federation.import", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
@@ -42,7 +45,7 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(len(self.b.reverse_lookup("venice:public", {"kind":"iri","value":"peer:b"})), 1)
 
     def test_tampered_bundle_fails_signature(self):
-        bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public")
+        bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
         bundle["namespace"] = "venice:private"
         with self.assertRaises(FederationError): self.b.import_bundle(bundle, signature)
 
@@ -53,7 +56,7 @@ class FederationRuntimeTests(unittest.TestCase):
 
     def test_revoked_and_wrong_namespace_grants_deny(self):
         self.a.revoke_authority("a-import-b", "owner:a", "test")
-        with self.assertRaises(FederationError): self.a.export_bundle(self.a_id, "peer:b", "venice:public")
+        with self.assertRaises(FederationError): self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
         self.assertFalse(self.a.authorize("peer:b", "federation.import", "venice:private"))
 
     def test_peer_key_change_requires_explicit_rotation(self):
