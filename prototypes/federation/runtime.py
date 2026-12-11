@@ -753,10 +753,19 @@ class FederationNode:
                 if (
                     event.get("event_type") == "assertion.revoked"
                     and event.get("subject", {}).get("id") == assertion_id
-                    and event.get("actor", {}).get("principal") == actor
+                    and (
+                        event.get("actor", {}).get("principal") == actor
+                        or "peer:" + str(event.get("actor", {}).get("principal", "")) == actor
+                    )
                     and event.get("authority", {}).get("scope") == "namespace:" + namespace
                     and event.get("authority", {}).get("grant_id")
                     and event.get("outcome", {}).get("details") == reason
+                    and self.authority.verify_historical_grant(
+                        event["authority"]["grant_id"],
+                        event["actor"]["principal"],
+                        {"assertion.revoke", "federation.lifecycle.revoke"},
+                        "namespace", namespace, event["occurred_at"],
+                    )
                 ):
                     authorized = True
                     break
