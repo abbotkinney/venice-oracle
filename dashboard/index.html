@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Venice Oracle — Federation Status</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">VENICE ECOSYSTEM · LOCAL STATUS</p>
+      <h1>Venice Oracle</h1>
+      <p class="sub">Federation, identity, authority and assertion records</p>
+    </div>
+    <div class="actions">
+      <span id="connection" class="pill">Connecting…</span>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+  </header>
+  <main>
+    <section class="identity panel">
+      <div><span class="eyebrow">LOCAL NODE</span><strong id="local-peer">—</strong></div>
+      <div><span class="eyebrow">KEY ID</span><strong id="local-key">—</strong></div>
+      <div><span class="eyebrow">LAST REFRESH</span><strong id="generated">—</strong></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>System records</h2><p>Persistent SQLite counts</p></div>
+      <div id="counts" class="metrics"></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>Federation peers</h2><p>Trusted enrollment is not live reachability</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Peer</th><th>Key</th><th>State</th><th>Publish namespaces</th><th>Lifecycle scope</th></tr></thead><tbody id="peers"></tbody></table></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>Federation agreements</h2><p>Bilateral agreements and membership records</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Federation</th><th>Remote peer</th><th>Agreement</th><th>Membership</th><th>Scope</th></tr></thead><tbody id="agreements"></tbody></table></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>Synchronization</h2><p>Last accepted signed bundle</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Peer</th><th>Last success (UTC)</th><th>Age</th><th>Freshness</th><th>Protocol</th></tr></thead><tbody id="sync"></tbody></table></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>Authority grants</h2><p>Exact principal, action and resource scope</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Principal</th><th>Action</th><th>Resource</th><th>Status</th><th>Expires</th></tr></thead><tbody id="grants"></tbody></table></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>Conflict records</h2><p>Conflicting assertion IDs are preserved, never overwritten</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Peer</th><th>Assertion</th><th>Local digest</th><th>Remote digest</th></tr></thead><tbody id="conflicts"></tbody></table></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>Governance event history</h2><p>Append-only, schema-validated event records</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Recorded</th><th>Event</th><th>Subject</th><th>Actor</th><th>Authority</th></tr></thead><tbody id="events"></tbody></table></div>
+    </section>
+    <footer id="notes"></footer>
+  </main>
+</body>
+</html>
