@@ -26,6 +26,10 @@ from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityReg
 
 PROTOCOL_VERSION = "oracle-federation/0.1"
 MAX_CLOCK_SKEW_SECONDS = 300
+CHALLENGE_TTL_SECONDS = 60
+MAX_PENDING_CHALLENGES_GLOBAL = 1024
+MAX_PENDING_INBOUND_PER_PEER = 8
+MAX_PENDING_OUTBOUND_PER_PEER = 4
 _MESSAGE_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "federation-message-0.1.schema.json"
 with _MESSAGE_SCHEMA_PATH.open("r", encoding="utf-8") as _schema_file:
     _MESSAGE_SCHEMA = json.load(_schema_file)
@@ -532,10 +536,22 @@ class FederationNode:
         nonce = secrets.token_urlsafe(24)
         now = int(self.clock())
         with self.store.db:
+            self.store.db.execute("BEGIN IMMEDIATE")
             self.store.db.execute(
                 "DELETE FROM federation_challenges WHERE created_at < ?",
-                (now - self.max_clock_skew,),
+                (now - CHALLENGE_TTL_SECONDS,),
             )
+            global_pending = self.store.db.execute(
+                "SELECT COUNT(*) FROM federation_challenges WHERE consumed=0"
+            ).fetchone()[0]
+            peer_pending = self.store.db.execute(
+                "SELECT COUNT(*) FROM federation_challenges WHERE peer_id=? AND direction='outbound' AND consumed=0",
+                (remote_peer_id,),
+            ).fetchone()[0]
+            if global_pending >= MAX_PENDING_CHALLENGES_GLOBAL:
+                raise FederationError("global pending challenge limit reached")
+            if peer_pending >= MAX_PENDING_OUTBOUND_PER_PEER:
+                raise FederationError("outbound pending challenge limit reached for peer")
             self.store.db.execute(
                 "INSERT INTO federation_challenges(peer_id,nonce,direction,created_at,consumed) VALUES(?,?,?,?,0)",
                 (remote_peer_id, nonce, "outbound", now),
@@ -565,14 +581,26 @@ class FederationNode:
         now = int(self.clock())
         if not isinstance(nonce, str) or not 16 <= len(nonce) <= 128:
             raise FederationError("invalid challenge nonce")
-        if type(issued) is not int or abs(now - issued) > self.max_clock_skew:
+        if type(issued) is not int or abs(now - issued) > CHALLENGE_TTL_SECONDS:
             raise FederationError("stale challenge")
         try:
             with self.store.db:
+                self.store.db.execute("BEGIN IMMEDIATE")
                 self.store.db.execute(
                     "DELETE FROM federation_challenges WHERE created_at < ?",
-                    (now - self.max_clock_skew,),
+                    (now - CHALLENGE_TTL_SECONDS,),
                 )
+                global_pending = self.store.db.execute(
+                    "SELECT COUNT(*) FROM federation_challenges WHERE consumed=0"
+                ).fetchone()[0]
+                peer_pending = self.store.db.execute(
+                    "SELECT COUNT(*) FROM federation_challenges WHERE peer_id=? AND direction='inbound' AND consumed=0",
+                    (peer_id,),
+                ).fetchone()[0]
+                if global_pending >= MAX_PENDING_CHALLENGES_GLOBAL:
+                    raise FederationError("global pending challenge limit reached")
+                if peer_pending >= MAX_PENDING_INBOUND_PER_PEER:
+                    raise FederationError("inbound pending challenge limit reached for peer")
                 self.store.db.execute(
                     "INSERT INTO federation_challenges(peer_id,nonce,direction,created_at,consumed) VALUES(?,?,?,?,0)",
                     (peer_id, nonce, "inbound", issued),
@@ -602,7 +630,7 @@ class FederationNode:
         if ack_peer != remote_peer_id:
             raise FederationError("challenge acknowledgement descriptor mismatch")
         _verify(key, acknowledgement)
-        if abs(int(self.clock()) - int(acknowledgement.get("issued_at", 0))) > self.max_clock_skew:
+        if abs(int(self.clock()) - int(acknowledgement.get("issued_at", 0))) > CHALLENGE_TTL_SECONDS:
             raise FederationError("stale challenge acknowledgement")
         with self.store.db:
             changed = self.store.db.execute(
@@ -723,7 +751,7 @@ class FederationNode:
         _verify(key, bundle)
         issued = bundle.get("issued_at")
         now = int(self.clock())
-        if type(issued) is not int or abs(now - issued) > self.max_clock_skew:
+        if type(issued) is not int or abs(now - issued) > CHALLENGE_TTL_SECONDS:
             raise FederationError("stale assertion bundle")
         records = bundle.get("records")
         nonce = bundle.get("nonce")
@@ -737,7 +765,7 @@ class FederationNode:
         ).fetchone()
         if challenge is None or challenge["consumed"]:
             raise FederationError("bundle replay or missing handshake")
-        if abs(now - int(challenge["created_at"])) > self.max_clock_skew:
+        if abs(now - int(challenge["created_at"])) > CHALLENGE_TTL_SECONDS:
             raise FederationError("handshake expired")
         allowed = config["namespaces"]
         seen_ids: set[str] = set()
