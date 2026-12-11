@@ -132,12 +132,12 @@ class OracleStore:
         with self.db:
             self.db.execute("INSERT INTO authority_grants VALUES(?,?,?,?,?,?,?,?,?,?,NULL)",
                 (grant_id,principal_id,action,resource_type,resource_id,issuer_id,"active",start,expires_at,utc_now()))
-            self._event("authority.granted",grant_id,{"principal_id":principal_id,"action":action,"resource_type":resource_type,"resource_id":resource_id,"issuer_id":issuer_id,"expires_at":expires_at})
+            self._event("authority.granted",grant_id,{"principal_id":principal_id,"action":action,"resource_type":resource_type,"resource_id":resource_id,"issuer_id":issuer_id,"expires_at":expires_at},actor=issuer_id,scope=resource_id,grant_id=grant_id)
     def revoke_authority(self, grant_id, issuer_id, reason):
         with self.db:
             cur=self.db.execute("UPDATE authority_grants SET status='revoked',revoked_at=? WHERE grant_id=? AND status='active' AND issuer_id=?",(utc_now(),grant_id,issuer_id))
             if cur.rowcount!=1: raise FederationError("active grant from this issuer not found")
-            self._event("authority.revoked",grant_id,{"issuer_id":issuer_id,"reason":reason})
+            self._event("authority.revoked",grant_id,{"issuer_id":issuer_id,"reason":reason},actor=issuer_id,scope=grant_id,grant_id=grant_id)
     def _matching_grant(self, principal_id, action, namespace, now=None):
         instant=datetime.fromisoformat((now or utc_now()).replace("Z","+00:00"))
         rows=self.db.execute("""SELECT * FROM authority_grants WHERE principal_id=? AND action=?
