@@ -428,6 +428,59 @@ class FederationNode:
         return {"sent_to_remote": result_b, "received_from_remote": result_a}
 
 
+class FederationHTTPClient:
+    """One-direction HTTPS/loopback client; each peer initiates its own sync."""
+
+    def __init__(self, node: FederationNode, base_url: str, *, timeout: float = 8.0,
+                 ssl_context=None):
+        from urllib.parse import urlparse
+        parsed = urlparse(base_url)
+        if parsed.scheme not in ("https", "http") or not parsed.netloc or parsed.path not in ("", "/"):
+            raise FederationError("base_url must be an absolute HTTP(S) origin")
+        if parsed.scheme == "http" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise FederationError("non-loopback federation requires HTTPS")
+        if not 0.5 <= timeout <= 30:
+            raise FederationError("timeout must be between 0.5 and 30 seconds")
+        self.node = node
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.ssl_context = ssl_context
+
+    def _request(self, path: str, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        import urllib.error
+        import urllib.request
+        if payload is None:
+            request = urllib.request.Request(self.base_url + path, headers={"Accept": "application/json"})
+        else:
+            raw = canonical_json(payload)
+            request = urllib.request.Request(
+                self.base_url + path, data=raw, method="POST",
+                headers={"Content-Type": "application/json", "Accept": "application/json"},
+            )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout, context=self.ssl_context) as response:
+                body = json.loads(response.read())
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            raise FederationError("federation transport request failed") from exc
+        if not isinstance(body, dict):
+            raise FederationError("remote federation response must be a JSON object")
+        if "error" in body:
+            raise FederationError(str(body["error"]))
+        return body
+
+    def sync_once(self, remote_peer_id: str) -> dict[str, Any]:
+        remote_descriptor = self._request("/v1/federation/descriptor").get("descriptor", {})
+        descriptor_peer, _config, _key = self.node._trusted_descriptor(remote_descriptor)
+        if descriptor_peer != remote_peer_id:
+            raise FederationError("remote endpoint identity does not match configured peer")
+        challenge = self.node.create_challenge(remote_peer_id)
+        acknowledgement = self._request("/v1/federation/challenge", challenge)
+        self.node.verify_challenge_ack(remote_peer_id, challenge, acknowledgement)
+        bundle = self.node._make_bundle(remote_peer_id, challenge["nonce"])
+        remote_result = self._request("/v1/federation/sync", bundle)
+        return {"remote_peer_id": remote_peer_id, "remote_result": remote_result}
+
+
 class FederationHTTPApp:
     """Small WSGI adapter. Put behind HTTPS; signed peer messages are mandatory."""
 
