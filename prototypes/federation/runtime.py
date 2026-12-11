@@ -174,7 +174,107 @@ class FederationNode:
           peer_id TEXT PRIMARY KEY, last_success_at INTEGER NOT NULL,
           protocol_version TEXT NOT NULL, last_bundle_digest TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS federation_peer_pins (
+          peer_id TEXT PRIMARY KEY, key_id TEXT NOT NULL, public_key TEXT NOT NULL,
+          namespaces_json TEXT NOT NULL, revoke_namespaces_json TEXT NOT NULL,
+          revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1)),
+          pinned_at INTEGER NOT NULL, revoked_at INTEGER, revocation_actor TEXT, revocation_reason TEXT
+        );
+        CREATE TABLE IF NOT EXISTS federation_peer_events (
+          event_id INTEGER PRIMARY KEY AUTOINCREMENT, peer_id TEXT NOT NULL,
+          event_type TEXT NOT NULL, key_id TEXT NOT NULL, actor_ref TEXT NOT NULL,
+          reason TEXT NOT NULL, occurred_at INTEGER NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS trg_federation_peer_events_no_update
+          BEFORE UPDATE ON federation_peer_events BEGIN SELECT RAISE(ABORT,'federation peer events are append-only'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federation_peer_events_no_delete
+          BEFORE DELETE ON federation_peer_events BEGIN SELECT RAISE(ABORT,'federation peer events are append-only'); END;
         """)
+        self._load_or_pin_peers()
+
+    def _load_or_pin_peers(self) -> None:
+        """Persist operator-pinned peer identities and immutable scope agreements.
+
+        Existing pins are never silently replaced by constructor configuration.
+        Revocation is sticky; restoring trust or rotating a key requires a
+        separately reviewed explicit workflow.
+        """
+        now = int(self.clock())
+        for peer_id, config in self.trusted_peers.items():
+            namespaces = sorted(config["namespaces"])
+            revoke_namespaces = sorted(config["revoke_namespaces"])
+            namespaces_json = canonical_json(namespaces).decode("utf-8")
+            revoke_json = canonical_json(revoke_namespaces).decode("utf-8")
+            row = self.store.db.execute(
+                "SELECT * FROM federation_peer_pins WHERE peer_id=?", (peer_id,)
+            ).fetchone()
+            if row is None:
+                with self.store.db:
+                    self.store.db.execute(
+                        "INSERT INTO federation_peer_pins(peer_id,key_id,public_key,namespaces_json,revoke_namespaces_json,revoked,pinned_at) VALUES(?,?,?,?,?,?,?)",
+                        (peer_id, config["key_id"], config["public_key"], namespaces_json,
+                         revoke_json, int(config["revoked"]), now),
+                    )
+                    self.store.db.execute(
+                        "INSERT INTO federation_peer_events(peer_id,event_type,key_id,actor_ref,reason,occurred_at) VALUES(?,?,?,?,?,?)",
+                        (peer_id, "pinned", config["key_id"], "local-operator-config",
+                         "initial out-of-band peer pin and namespace agreement", now),
+                    )
+                    if config["revoked"]:
+                        self.store.db.execute(
+                            "INSERT INTO federation_peer_events(peer_id,event_type,key_id,actor_ref,reason,occurred_at) VALUES(?,?,?,?,?,?)",
+                            (peer_id, "revoked", config["key_id"], "local-operator-config",
+                             "peer configured revoked at initial pin", now),
+                        )
+                continue
+            if (row["key_id"] != config["key_id"] or row["public_key"] != config["public_key"]
+                    or row["namespaces_json"] != namespaces_json
+                    or row["revoke_namespaces_json"] != revoke_json):
+                raise FederationError(
+                    f"persisted trust pin or namespace agreement for {peer_id} differs; "
+                    "key rotation and grant changes require an explicit reviewed workflow"
+                )
+            if config["revoked"] and not row["revoked"]:
+                self.revoke_peer(peer_id, actor_ref="local-operator-config",
+                                 reason="operator configuration revoked peer")
+                row = self.store.db.execute(
+                    "SELECT * FROM federation_peer_pins WHERE peer_id=?", (peer_id,)
+                ).fetchone()
+            config["revoked"] = bool(row["revoked"])
+
+    def revoke_peer(self, remote_peer_id: str, *, actor_ref: str, reason: str) -> dict[str, Any]:
+        """Durably revoke a pinned peer; there is intentionally no implicit reactivation."""
+        if not isinstance(actor_ref, str) or not 1 <= len(actor_ref) <= 256:
+            raise FederationError("peer revocation requires a bounded actor reference")
+        if not isinstance(reason, str) or not 1 <= len(reason) <= 1024:
+            raise FederationError("peer revocation requires a bounded reason")
+        row = self.store.db.execute(
+            "SELECT key_id,revoked FROM federation_peer_pins WHERE peer_id=?", (remote_peer_id,)
+        ).fetchone()
+        if row is None:
+            raise FederationError("cannot revoke an unknown peer")
+        if row["revoked"]:
+            self.trusted_peers[remote_peer_id]["revoked"] = True
+            return {"peer_id": remote_peer_id, "revoked": True, "changed": False}
+        now = int(self.clock())
+        with self.store.db:
+            self.store.db.execute(
+                "UPDATE federation_peer_pins SET revoked=1,revoked_at=?,revocation_actor=?,revocation_reason=? WHERE peer_id=? AND revoked=0",
+                (now, actor_ref, reason, remote_peer_id),
+            )
+            self.store.db.execute(
+                "INSERT INTO federation_peer_events(peer_id,event_type,key_id,actor_ref,reason,occurred_at) VALUES(?,?,?,?,?,?)",
+                (remote_peer_id, "revoked", row["key_id"], actor_ref, reason, now),
+            )
+        self.trusted_peers[remote_peer_id]["revoked"] = True
+        return {"peer_id": remote_peer_id, "revoked": True, "changed": True}
+
+    def peer_pin_history(self, remote_peer_id: str) -> list[dict[str, Any]]:
+        rows = self.store.db.execute(
+            "SELECT event_id,event_type,key_id,actor_ref,reason,occurred_at FROM federation_peer_events WHERE peer_id=? ORDER BY event_id",
+            (remote_peer_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
 
     def descriptor(self) -> dict[str, Any]:
         public = public_key_b64(self.private_key.public_key())
