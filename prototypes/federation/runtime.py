@@ -195,6 +195,18 @@ class FederationNode:
           peer_id TEXT PRIMARY KEY, last_success_at INTEGER NOT NULL,
           protocol_version TEXT NOT NULL, last_bundle_digest TEXT NOT NULL
         );
+        CREATE TRIGGER IF NOT EXISTS trg_federation_inbox_no_update
+          BEFORE UPDATE ON federation_inbox BEGIN SELECT RAISE(ABORT,'federation inbox receipts are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federation_inbox_no_delete
+          BEFORE DELETE ON federation_inbox BEGIN SELECT RAISE(ABORT,'federation inbox receipts are retained'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federation_imports_no_update
+          BEFORE UPDATE ON federation_imports BEGIN SELECT RAISE(ABORT,'federation import receipts are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federation_imports_no_delete
+          BEFORE DELETE ON federation_imports BEGIN SELECT RAISE(ABORT,'federation import receipts are retained'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federation_conflicts_no_update
+          BEFORE UPDATE ON federation_conflicts BEGIN SELECT RAISE(ABORT,'federation conflicts are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federation_conflicts_no_delete
+          BEFORE DELETE ON federation_conflicts BEGIN SELECT RAISE(ABORT,'federation conflicts are retained'); END;
         CREATE TABLE IF NOT EXISTS federation_peer_pins (
           peer_id TEXT PRIMARY KEY, key_id TEXT NOT NULL, public_key TEXT NOT NULL,
           namespaces_json TEXT NOT NULL, revoke_namespaces_json TEXT NOT NULL,
@@ -243,7 +255,8 @@ class FederationNode:
             OR NEW.namespaces_json != OLD.namespaces_json
             OR NEW.revoke_namespaces_json != OLD.revoke_namespaces_json
             OR NEW.pinned_at != OLD.pinned_at
-            OR (OLD.revoked=1 AND NEW.revoked=0)
+            OR (OLD.revoked=1 AND (NEW.revoked=0 OR NEW.revoked_at != OLD.revoked_at
+              OR NEW.revocation_actor != OLD.revocation_actor OR NEW.revocation_reason != OLD.revocation_reason))
           BEGIN SELECT RAISE(ABORT,'peer identity and scope pins are immutable'); END;
         CREATE TRIGGER IF NOT EXISTS trg_peer_pins_no_delete
           BEFORE DELETE ON federation_peer_pins BEGIN SELECT RAISE(ABORT,'peer pins are retained'); END;
@@ -259,6 +272,11 @@ class FederationNode:
           BEFORE UPDATE ON federation_agreements
           WHEN OLD.status IN ('suspended','revoked') AND NEW.status='active'
           BEGIN SELECT RAISE(ABORT,'suspended or revoked agreements cannot be reactivated'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_memberships_immutable_identity
+          BEFORE UPDATE ON federation_memberships
+          WHEN NEW.federation_id != OLD.federation_id OR NEW.peer_id != OLD.peer_id
+            OR NEW.agreement_id != OLD.agreement_id OR NEW.joined_at != OLD.joined_at
+          BEGIN SELECT RAISE(ABORT,'federation membership identity is immutable'); END;
         CREATE TRIGGER IF NOT EXISTS trg_memberships_no_reactivation
           BEFORE UPDATE ON federation_memberships
           WHEN (OLD.status='revoked' AND NEW.status!='revoked')
