@@ -111,6 +111,33 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(result["received_from_remote"]["inserted"], 1)
         self.assertEqual(self.a_store.get_assertion("assertion-b")["triple"]["subject"]["value"], "urn:venice:peer:beta")
         self.assertEqual(self.b_store.get_assertion("assertion-a")["triple"]["subject"]["value"], "urn:venice:peer:alpha")
+        replicated = self.b_store.get_assertion("assertion-a")
+        self.assertEqual(replicated["integrity"]["origin_peer"], "oracle-a")
+        self.assertTrue(replicated["integrity"]["signature"])
+        self.assertEqual(self.b_authority.recent_events(1)[0]["event_type"], "federation.bundle.imported")
+
+    def test_unsigned_local_assertion_cannot_be_exported(self):
+        self.a_store.add_assertion(envelope("legacy-unsigned"))
+        challenge = self.a.create_challenge("oracle-b")
+        ack = self.b.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        with self.assertRaises(FederationError):
+            self.a._make_bundle("oracle-b", challenge["nonce"])
+
+    def test_origin_signature_tampering_is_rejected_even_with_resigned_transport_bundle(self):
+        from prototypes.federation.runtime import _sign
+        self.a.append_assertion(envelope("origin-tamper"))
+        challenge = self.a.create_challenge("oracle-b")
+        ack = self.b.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        bundle = self.a._make_bundle("oracle-b", challenge["nonce"])
+        changed = bundle["records"][0]["envelope"]
+        changed["reporter"]["principal_id"] = "urn:forged:reporter"
+        changed["integrity"]["content_digest"] = None
+        bundle["records"][0]["envelope"] = OracleAssertionStore.validate(changed)
+        bundle = _sign(self.a_key, {key: value for key, value in bundle.items() if key != "signature"})
+        with self.assertRaises(FederationError):
+            self.b.receive_bundle(bundle)
 
     def test_replay_of_consumed_bundle_is_rejected(self):
         self.a.append_assertion(envelope("assertion-a"))
