@@ -168,10 +168,19 @@ class OracleStore:
               "expires_at":expires_at,"grant_digest":digest(grant_record)},
               actor=issuer_id,scope=resource_id,grant_id=grant_id)
     def revoke_authority(self, grant_id, issuer_id, reason):
+        if issuer_id != self.owner_principal_id:
+            raise FederationError("only the configured local owner principal may revoke grants")
         with self.db:
-            cur=self.db.execute("UPDATE authority_grants SET status='revoked',revoked_at=? WHERE grant_id=? AND status='active' AND issuer_id=?",(utc_now(),grant_id,issuer_id))
-            if cur.rowcount!=1: raise FederationError("active grant from this issuer not found")
-            self._event("authority.revoked",grant_id,{"issuer_id":issuer_id,"reason":reason},actor=issuer_id,scope=grant_id,grant_id=grant_id)
+            row=self.db.execute("SELECT grant_json FROM authority_grants WHERE grant_id=? AND issuer_id=? AND status='active'",(grant_id,issuer_id)).fetchone()
+            if not row: raise FederationError("active grant from this local owner was not found")
+            self.db.execute("UPDATE authority_grants SET status='revoked',revoked_at=? WHERE grant_id=?",(utc_now(),grant_id))
+            if row["grant_json"]:
+                record=json.loads(row["grant_json"])
+                record["status"]="revoked"
+                record["revocation_ref"]="urn:venice:oracle:revocation:"+digest({"grant_id":grant_id,"reason":reason})
+                self.db.execute("UPDATE authority_grants SET grant_json=? WHERE grant_id=?",(canonical(record).decode(),grant_id))
+            self._event("authority.revoked",grant_id,{"issuer_id":issuer_id,"reason":reason},
+                actor=issuer_id,scope=grant_id,grant_id=grant_id)
     def _matching_grant(self, principal_id, action, namespace, now=None):
         instant=datetime.fromisoformat((now or utc_now()).replace("Z","+00:00"))
         rows=self.db.execute("""SELECT * FROM authority_grants WHERE principal_id=? AND action=?
