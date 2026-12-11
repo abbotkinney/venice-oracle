@@ -30,7 +30,7 @@ class FederationRuntimeTests(unittest.TestCase):
         self.a.close(); self.b.close(); self.tmp.cleanup()
 
     def test_persistence_and_reverse_relationship_index(self):
-        aid = self.a.append_assertion(principal_id="peer:a", namespace="venice:public", graph_id="g",
+        aid = self.a.append_assertion(identity=self.a_id, principal_id="peer:a", namespace="venice:public", graph_id="g",
             subject="peer:a", predicate="peer:provides", object_term={"kind":"iri","value":"service:voice"},
             provenance={"source":"owner-record","evidence":"test"})
         self.assertEqual(self.a.reverse_lookup("venice:public", {"kind":"iri","value":"service:voice"})[0]["assertion_id"], aid)
