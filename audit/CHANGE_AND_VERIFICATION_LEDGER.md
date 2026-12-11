@@ -129,3 +129,17 @@ Use this ledger for consequential governance changes and verification milestones
 - **Approval / status:** Owner authorized implementation of these contracts. The contracts and role design remain proposed pending review and owner ratification; this branch is not merged.
 - **Limitations / follow-up:** Structural tests do not replace full JSON Schema validation or security review. Next implement the offline fixture-only Registry Steward, fail-closed authorization evaluator, and local draft evidence store. No deployment or external write authority.
 
+
+## 2026-12-11 — Oracle federation foundation and local status view
+
+- **Record / project:** Venice Oracle federation runtime, authority integration, and operator status view.
+- **Change type:** Implemented on the existing PR #3 integration branch; review and current CI verification pending.
+- **Branch / PR:** governance/event-authority-contracts; PR #3.
+- **Runtime files:** venice_oracle/federation.py, venice_oracle/server.py, venice_oracle/__init__.py, requirements.txt.
+- **Tests:** tests/test_federation_runtime.py; Ed25519 signed two-node exchange, persistent SQLite assertions, reverse-object lookup, idempotent replay, tampered signature rejection, peer/key lifecycle, exact namespace grant revocation, local read-only status API, and governance-event schema validation.
+- **Dashboard:** dashboard/index.html; static read-only status view for peer state, grant state, record counts, and recent lifecycle events. The local server binds only to loopback and exposes GET-only status/health routes.
+- **Governance linkage:** runtime lifecycle events now use the governance event envelope and the schema vocabulary includes peer, federation, membership, assertion, and authority lifecycle events. Grants remain exact-principal/action/namespace and time-bounded; local grant creation is an owner-controlled operation.
+- **Architecture:** Oracle owns persistent federation records and authority. R-LINK/CHIRP remains transport only. Incoming signed bundles require an approved peer key, active federation membership at both ends, an exact namespace import grant, signature verification, and content-digest validation.
+- **Limitations:** no public enrollment, remote write API, key rotation, distributed consensus, signed revocation/tombstone exchange, complete sync cursor recovery, production deployment, or privileged external action. The status page is local-only.
+- **Verification:** GitHub Actions run 48701926922 reported both jobs failed, but the connector exposed no step annotations or logs; exact failure cause is not established. A clean passing run is required before merge. Earlier PR #3 run 48439697652 passed only the original contract-only head and does not verify these new runtime changes.
+- **Merge status:** not merged. Do not merge until current-head checks pass and review is complete.
