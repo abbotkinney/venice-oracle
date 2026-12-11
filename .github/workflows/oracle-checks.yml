@@ -2,7 +2,7 @@ name: Oracle foundation checks
 
 on:
   push:
-    branches: ["main", "governance/oracle-0.1.1", "feat/oracle-0.4-federation-foundation"]
+    branches: ["main", "governance/oracle-0.1.1", "feat/oracle-0.4-federation-mainline"]
   pull_request:
     branches: ["main"]
 
