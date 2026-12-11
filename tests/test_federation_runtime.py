@@ -63,5 +63,18 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             self.a.register_peer("peer:b", Identity.generate("peer:b").public_key_b64())
 
+    def test_runtime_events_match_governance_event_schema(self):
+        import json
+        from jsonschema import validate
+        schema_path = Path(__file__).resolve().parents[1] / "schemas" / "governance-event.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.a.create_federation("fed:extra", "Extra")
+        row = self.a.db.execute("SELECT payload_json FROM lifecycle_events ORDER BY seq DESC LIMIT 1").fetchone()
+        event = json.loads(row["payload_json"])
+        validate(event, schema)
+        self.assertEqual(event["event_type"], "federation.created")
+        self.assertIsNone(event["decision_ref"])
+        self.assertEqual(event["deployment"]["status"], "not_deployed")
+
 if __name__ == "__main__":
     unittest.main()
