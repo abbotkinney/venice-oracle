@@ -72,6 +72,22 @@ class OracleAuthorityRegistryTests(unittest.TestCase):
         ))
         self.assertEqual(self.authority.recent_events(1)[0]["event_type"], "authority.revoked")
 
+    def test_grant_scope_is_immutable_and_grants_cannot_be_deleted(self):
+        self.grant()
+        with self.assertRaises(Exception):
+            self.store.db.execute("UPDATE authority_grants SET resource_id='urn:ns:other' WHERE grant_id='grant-a'")
+            self.store.db.commit()
+        with self.assertRaises(Exception):
+            self.store.db.execute("DELETE FROM authority_grants WHERE grant_id='grant-a'")
+            self.store.db.commit()
+
+    def test_revoked_grant_cannot_be_reactivated(self):
+        self.grant()
+        self.authority.revoke("grant-a", issuer_id="owner:local", reason="test")
+        with self.assertRaises(Exception):
+            self.store.db.execute("UPDATE authority_grants SET status='active' WHERE grant_id='grant-a'")
+            self.store.db.commit()
+
     def test_event_history_is_append_only(self):
         self.grant()
         with self.assertRaises(Exception):
