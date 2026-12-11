@@ -120,7 +120,8 @@ class OracleAssertionStore:
                 result["lifecycle"][key] = []
             if not isinstance(result["lifecycle"][key], list) or len(result["lifecycle"][key]) > 1000:
                 raise AssertionError(f"lifecycle.{key} must be an array of at most 1000 items")
-        if result["lifecycle"]["assertion_status"] not in STATUSES:
+        status = result["lifecycle"]["assertion_status"]
+        if not isinstance(status, str) or status not in STATUSES:
             raise AssertionError("unsupported assertion status")
         if not isinstance(result["validity"]["asserted_at"],str):
             raise AssertionError("validity.asserted_at must be an ISO-8601 string")
