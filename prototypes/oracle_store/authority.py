@@ -309,6 +309,29 @@ class OracleAuthorityRegistry:
             )
         return event
 
+    def verify_historical_grant(self, grant_id: str, principal_id: str,
+                                actions: set[str], resource_type: str,
+                                resource_id: str, occurred_at: str) -> bool:
+        """Verify that a retained grant authorized an event at its recorded time."""
+        row = self.db.execute(
+            "SELECT principal_id,action,resource_type,resource_id,not_before,expires_at,grant_json FROM authority_grants WHERE grant_id=?",
+            (grant_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        if (
+            row["principal_id"] != principal_id or row["action"] not in actions
+            or row["resource_type"] != resource_type or row["resource_id"] != resource_id
+        ):
+            return False
+        try:
+            record = json.loads(row["grant_json"])
+            validate(record, self.grant_schema, format_checker=FormatChecker())
+            event_time = _instant(occurred_at)
+            return _instant(row["not_before"]) <= event_time < _instant(row["expires_at"])
+        except (ValueError, TypeError, KeyError):
+            return False
+
     def list_grants(self) -> list[dict[str, Any]]:
         rows = self.db.execute("SELECT grant_json FROM authority_grants ORDER BY created_at,grant_id").fetchall()
         return [json.loads(row["grant_json"]) for row in rows]
