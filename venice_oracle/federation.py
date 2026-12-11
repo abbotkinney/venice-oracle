@@ -236,8 +236,14 @@ class OracleStore:
                 imported+=1
         return imported
     def status(self):
-        counts={t:self.db.execute("SELECT COUNT(*) FROM "+t).fetchone()[0] for t in ("peers","federations","memberships","authority_grants","assertions","lifecycle_events")}
+        tables=("peers","federations","memberships","authority_grants","assertions","lifecycle_events","sync_receipts")
+        counts={t:self.db.execute("SELECT COUNT(*) FROM "+t).fetchone()[0] for t in tables}
         peers=[dict(x) for x in self.db.execute("SELECT peer_id,status,updated_at FROM peers ORDER BY peer_id")]
+        federations=[dict(x) for x in self.db.execute("SELECT federation_id,label,status,created_at FROM federations ORDER BY federation_id")]
+        memberships=[dict(x) for x in self.db.execute("SELECT federation_id,peer_id,status,joined_at FROM memberships ORDER BY federation_id,peer_id")]
         grants=[dict(x) for x in self.db.execute("SELECT grant_id,principal_id,action,resource_id,status,expires_at FROM authority_grants ORDER BY grant_id")]
+        sync=[dict(x) for x in self.db.execute("""SELECT peer_id,namespace,COUNT(*) AS records_received,MAX(received_at) AS last_received_at
+          FROM sync_receipts GROUP BY peer_id,namespace ORDER BY peer_id,namespace""")]
         events=[dict(x) for x in self.db.execute("SELECT event_id,event_type,subject_id,recorded_at FROM lifecycle_events ORDER BY seq DESC LIMIT 20")]
-        return {"counts":counts,"peers":peers,"authority_grants":grants,"latest_events":events}
+        return {"counts":counts,"peers":peers,"federations":federations,"memberships":memberships,
+                "authority_grants":grants,"sync_status":sync,"latest_events":events}
