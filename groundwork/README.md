@@ -23,6 +23,7 @@ Do not promote a status without evidence. A successful model run is evidence for
 - [Federation and governance model](FEDERATION_AND_GOVERNANCE.md)
 - [Evidence, uncertainty, and model evaluation](EVIDENCE_AND_MODEL_EVALUATION.md)
 - [Proposed roadmap](ROADMAP.md)
+- [Oracle 0.4 federation foundation](ORACLE_0.4_FEDERATION_FOUNDATION.md)
 
 ## Proposal record minimum
 
