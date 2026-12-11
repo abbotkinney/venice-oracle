@@ -58,6 +58,7 @@ class FederationRuntimeTests(unittest.TestCase):
             (local_peer_id, "assertion.append", "namespace", NAMESPACE),
             (remote_peer_id, "federation.import", "namespace", NAMESPACE),
             (remote_peer_id, "federation.lifecycle.revoke", "namespace", NAMESPACE),
+            ("urn:venice:authority:a", "assertion.revoke", "namespace", NAMESPACE),
             ("owner:local", "peer.revoke", "peer", remote_peer_id),
         ]
         for index, (principal, action, resource_type, resource_id) in enumerate(grants):
@@ -395,8 +396,8 @@ class FederationRuntimeTests(unittest.TestCase):
     def test_revocation_propagates_only_under_explicit_lifecycle_scope(self):
         self.a.append_assertion(envelope("assertion-a"))
         self.a.synchronize(self.b)
-        self.a_store.append_lifecycle_event(
-            "assertion-a", "revoked", actor_ref="urn:venice:authority:a", reason="relationship withdrawn",
+        self.a.srr_adapter().revoke(
+            "assertion-a", "urn:venice:authority:a", "relationship withdrawn",
         )
         result = self.a.synchronize(self.b)
         self.assertEqual(result["sent_to_remote"]["lifecycle_applied"], 1)
@@ -404,20 +405,29 @@ class FederationRuntimeTests(unittest.TestCase):
 
     def test_remote_revocation_without_explicit_grant_is_ignored(self):
         self.a.append_assertion(envelope("revocation-scope"))
-        self.a_store.append_lifecycle_event(
-            "revocation-scope", "revoked", actor_ref="urn:venice:authority:a", reason="withdrawn",
+        self.a.srr_adapter().revoke(
+            "revocation-scope", "urn:venice:authority:a", "withdrawn",
         )
-        restricted = self.node(
-            "oracle-b", "key-b", self.b_key, self.b_store,
-            "oracle-a", "key-a", self.a_key,
-            namespaces=(NAMESPACE,), revoke_namespaces=(),
+        restricted_store = OracleAssertionStore()
+        restricted_authority = self.authority_for(restricted_store, "oracle-b", "oracle-a")
+        restricted = FederationNode(
+            restricted_store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
+            owned_namespaces=[NAMESPACE],
+            trusted_peers={"oracle-a": {
+                "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
+                "namespaces": [NAMESPACE], "revoke_namespaces": [],
+            }},
+            authority=restricted_authority, clock=lambda: 1796860800,
         )
-        challenge = self.a.create_challenge("oracle-b")
-        ack = restricted.accept_challenge(challenge)
-        self.a.verify_challenge_ack("oracle-b", challenge, ack)
-        result = restricted.receive_bundle(self.a._make_bundle("oracle-b", challenge["nonce"]))
-        self.assertEqual(result["lifecycle_ignored"], 1)
-        self.assertEqual(self.b_store.current_status("revocation-scope"), "recorded")
+        try:
+            challenge = self.a.create_challenge("oracle-b")
+            ack = restricted.accept_challenge(challenge)
+            self.a.verify_challenge_ack("oracle-b", challenge, ack)
+            result = restricted.receive_bundle(self.a._make_bundle("oracle-b", challenge["nonce"]))
+            self.assertEqual(result["lifecycle_ignored"], 1)
+            self.assertEqual(restricted_store.current_status("revocation-scope"), "recorded")
+        finally:
+            restricted_store.close()
 
     def test_challenge_ttl_is_sixty_seconds(self):
         challenge = self.a.create_challenge("oracle-b")
