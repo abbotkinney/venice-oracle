@@ -92,7 +92,7 @@ class FederationNode:
         private_key: Ed25519PrivateKey,
         owned_namespaces: tuple[str, ...] | list[str],
         trusted_peers: Mapping[str, Mapping[str, Any]],
-        authority: OracleAuthorityRegistry,
+        authority: OracleAuthorityRegistry | None = None,
         clock: Callable[[], float] = time.time,
         max_batch: int = 100,
         max_clock_skew: int = MAX_CLOCK_SKEW_SECONDS,
