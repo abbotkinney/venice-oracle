@@ -14,7 +14,7 @@ Venice Oracle is the canonical owner of peer identities, federation membership, 
 - Exact namespace-scoped, expiring, revocable authority grants.
 - Typed IRI/literal assertion objects, provenance, deterministic content digests, and idempotent assertion IDs.
 - Subject, predicate, and reverse-object indexes.
-- Ed25519-signed bundles, active-peer key verification, namespace checks, digest checks, idempotent import, and lifecycle receipts.
+- Per-assertion Ed25519 origin signatures plus signed bundles; receivers verify both the sending peer and each assertion origin against locally approved active keys, along with namespace grants and content digests.
 - Read-only status projection for the dashboard.
 
 Private keys remain with the caller and are not stored by OracleStore. Public-key registration is pending by default. A local owner must approve a peer before signatures are accepted. No remote enrollment endpoint or key rotation is implemented.
