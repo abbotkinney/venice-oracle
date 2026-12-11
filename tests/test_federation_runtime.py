@@ -21,7 +21,9 @@ class FederationRuntimeTests(unittest.TestCase):
         self.b.set_membership("fed:venice", "peer:a"); self.b.set_membership("fed:venice", "peer:b")
         self.a.grant_authority("a-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
         self.b.grant_authority("b-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
+        self.a.grant_authority("a-export", "peer:a", "federation.export", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
         self.a.grant_authority("a-import-b", "peer:b", "federation.import", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
+        self.b.grant_authority("b-export", "peer:b", "federation.export", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
         self.b.grant_authority("b-import-a", "peer:a", "federation.import", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
 
     def tearDown(self):
@@ -55,7 +57,7 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError): self.a.import_bundle(bundle, signature)
 
     def test_revoked_and_wrong_namespace_grants_deny(self):
-        self.a.revoke_authority("a-import-b", "owner:a", "test")
+        self.a.revoke_authority("a-export", "owner:a", "test")
         with self.assertRaises(FederationError): self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
         self.assertFalse(self.a.authorize("peer:b", "federation.import", "venice:private"))
 
