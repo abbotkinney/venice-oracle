@@ -314,7 +314,7 @@ class OracleAuthorityRegistry:
                                 resource_id: str, occurred_at: str) -> bool:
         """Verify that a retained grant authorized an event at its recorded time."""
         row = self.db.execute(
-            "SELECT principal_id,action,resource_type,resource_id,not_before,expires_at,grant_json FROM authority_grants WHERE grant_id=?",
+            "SELECT principal_id,action,resource_type,resource_id,not_before,expires_at,status,revoked_at,grant_json FROM authority_grants WHERE grant_id=?",
             (grant_id,),
         ).fetchone()
         if row is None:
@@ -328,7 +328,20 @@ class OracleAuthorityRegistry:
             record = json.loads(row["grant_json"])
             validate(record, self.grant_schema, format_checker=FormatChecker())
             event_time = _instant(occurred_at)
-            return _instant(row["not_before"]) <= event_time < _instant(row["expires_at"])
+            if record.get("principal", {}).get("id") != principal_id:
+                return False
+            if row["action"] not in record.get("allowed_actions", []):
+                return False
+            if not any(
+                scope.get("resource_type") == resource_type and scope.get("resource_id") == resource_id
+                for scope in record.get("resource_scope", [])
+            ):
+                return False
+            if not (_instant(row["not_before"]) <= event_time < _instant(row["expires_at"])):
+                return False
+            if row["status"] == "revoked" and row["revoked_at"] and event_time >= _instant(row["revoked_at"]):
+                return False
+            return True
         except (ValueError, TypeError, KeyError):
             return False
 
