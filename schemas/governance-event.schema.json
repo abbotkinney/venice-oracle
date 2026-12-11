@@ -56,6 +56,7 @@
         "federation.membership_changed",
         "assertion.appended",
         "assertion.replicated",
+        "assertion.revoked",
         "federation.bundle.exported"
       ]
     },
