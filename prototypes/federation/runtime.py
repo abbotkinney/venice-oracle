@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from prototypes.oracle_store.store import OracleAssertionStore, STATUSES
+from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityRegistry
 
 
 PROTOCOL_VERSION = "oracle-federation/0.1"
@@ -91,6 +92,7 @@ class FederationNode:
         private_key: Ed25519PrivateKey,
         owned_namespaces: tuple[str, ...] | list[str],
         trusted_peers: Mapping[str, Mapping[str, Any]],
+        authority: OracleAuthorityRegistry,
         clock: Callable[[], float] = time.time,
         max_batch: int = 100,
         max_clock_skew: int = MAX_CLOCK_SKEW_SECONDS,
@@ -105,7 +107,10 @@ class FederationNode:
             raise FederationError("max_batch must be between 1 and 100")
         if not 1 <= max_clock_skew <= 3600:
             raise FederationError("max_clock_skew must be between 1 and 3600 seconds")
+        if not isinstance(authority, OracleAuthorityRegistry) or authority.store is not store:
+            raise FederationError("a persistent authority registry sharing the canonical store is required")
         self.store = store
+        self.authority = authority
         self.peer_id = peer_id
         self.key_id = key_id
         self.private_key = private_key
@@ -253,6 +258,10 @@ class FederationNode:
         ).fetchone()
         if row is None:
             raise FederationError("cannot revoke an unknown peer")
+        try:
+            self.authority.require(actor_ref, "peer.revoke", "peer", remote_peer_id)
+        except AuthorityError as exc:
+            raise FederationError(str(exc)) from exc
         if row["revoked"]:
             self.trusted_peers[remote_peer_id]["revoked"] = True
             return {"peer_id": remote_peer_id, "revoked": True, "changed": False}
@@ -403,6 +412,10 @@ class FederationNode:
     def _make_bundle(self, remote_peer_id: str, nonce: str) -> dict[str, Any]:
         records = []
         for namespace in sorted(self.owned_namespaces):
+            try:
+                self.authority.require(self.peer_id, "federation.export", "namespace", namespace)
+            except AuthorityError as exc:
+                raise FederationError(str(exc)) from exc
             rows = self.store.find(namespace_id=namespace, limit=self.max_batch + 1)
             for row in rows:
                 if len(records) >= self.max_batch:
@@ -467,6 +480,10 @@ class FederationNode:
             namespace = validated["graph"]["namespace_id"]
             if not isinstance(namespace, str) or not namespace or namespace not in allowed:
                 raise FederationError("peer is not authorized to publish this namespace")
+            try:
+                self.authority.require(peer_id, "federation.import", "namespace", namespace)
+            except AuthorityError as exc:
+                raise FederationError(str(exc)) from exc
             incoming_status = item.get("current_status")
             if not isinstance(incoming_status, str) or incoming_status not in STATUSES:
                 raise FederationError("invalid lifecycle status")
@@ -502,7 +519,11 @@ class FederationNode:
 
             local_status = local["current_status"]
             if incoming_status != local_status:
-                if namespace in config["revoke_namespaces"] and incoming_status in TERMINAL_STATUSES and local_status not in TERMINAL_STATUSES:
+                can_revoke = (
+                    namespace in config["revoke_namespaces"]
+                    and self.authority.authorize(peer_id, "federation.lifecycle.revoke", "namespace", namespace)
+                )
+                if can_revoke and incoming_status in TERMINAL_STATUSES and local_status not in TERMINAL_STATUSES:
                     refs = [str(event.get("event_id")) for event in history if event.get("event_id") is not None]
                     self.store.append_lifecycle_event(
                         assertion_id, incoming_status, event_type="federated_lifecycle",
