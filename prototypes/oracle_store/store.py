@@ -24,12 +24,21 @@ def _term(term: Any, field: str) -> dict[str, Any]:
     if not isinstance(term, Mapping):
         raise AssertionError(f"{field} must be a typed term object")
     kind, value = term.get("term_type"), term.get("value")
-    if kind not in {"iri", "literal"} or not isinstance(value, str) or not value:
-        raise AssertionError(f"{field} requires term_type iri|literal and a non-empty value")
+    if kind not in {"iri", "literal"} or not isinstance(value, str) or not 1 <= len(value) <= 2048:
+        raise AssertionError(f"{field} requires term_type iri|literal and a 1..2048 character value")
     result = {"term_type": kind, "value": value}
     if kind == "literal":
-        if term.get("datatype") is not None: result["datatype"] = str(term["datatype"])
-        if term.get("language") is not None: result["language"] = str(term["language"])
+        datatype, language = term.get("datatype"), term.get("language")
+        if datatype is not None and language is not None:
+            raise AssertionError(f"{field} cannot have both datatype and language")
+        if datatype is not None:
+            if not isinstance(datatype, str) or not 1 <= len(datatype) <= 256:
+                raise AssertionError(f"{field}.datatype must be a 1..256 character string")
+            result["datatype"] = datatype
+        if language is not None:
+            if not isinstance(language, str) or not 1 <= len(language) <= 64:
+                raise AssertionError(f"{field}.language must be a 1..64 character string")
+            result["language"] = language
     return result
 
 def _term_key(term: Mapping[str, Any]) -> str:
@@ -92,11 +101,23 @@ class OracleAssertionStore:
             if not isinstance(result[parent],dict): raise AssertionError(f"{parent} must be an object")
             absent=[k for k in keys if not result[parent].get(k)]
             if absent: raise AssertionError(f"{parent} missing: "+", ".join(absent))
+        for key in ("namespace_id", "graph_id"):
+            value = result["graph"][key]
+            if not isinstance(value, str) or not 1 <= len(value) <= 512:
+                raise AssertionError(f"graph.{key} must be a 1..512 character string")
         for key in ("subject","predicate","object"):
             result["triple"][key]=_term(result["triple"][key],"triple."+key)
         for key in ("scope","reporter","authority","semantics","verification","integrity"):
             if not isinstance(result[key],dict): raise AssertionError(f"{key} must be an object")
-        if not isinstance(result["evidence"],list): raise AssertionError("evidence must be an array")
+        if not isinstance(result["evidence"],list) or len(result["evidence"]) > 1000:
+            raise AssertionError("evidence must be an array of at most 1000 items")
+        if any(not isinstance(item, dict) for item in result["evidence"]):
+            raise AssertionError("evidence items must be objects")
+        for key in ("supersedes", "revokes"):
+            if key not in result["lifecycle"]:
+                result["lifecycle"][key] = []
+            if not isinstance(result["lifecycle"][key], list) or len(result["lifecycle"][key]) > 1000:
+                raise AssertionError(f"lifecycle.{key} must be an array of at most 1000 items")
         if result["lifecycle"]["assertion_status"] not in STATUSES:
             raise AssertionError("unsupported assertion status")
         if not isinstance(result["validity"]["asserted_at"],str):
