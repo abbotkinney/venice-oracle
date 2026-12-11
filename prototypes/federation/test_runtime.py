@@ -464,6 +464,12 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             FederationHTTPClient(self.a, "https://federation.example.net?token=secret")
 
+    def test_unknown_signed_message_fields_are_rejected_by_schema(self):
+        challenge = self.a.create_challenge("oracle-b")
+        challenge["unrecognized"] = "must not be silently accepted"
+        with self.assertRaises(FederationError):
+            self.b.accept_challenge(challenge)
+
     def test_protocol_version_is_explicit(self):
         self.assertEqual(PROTOCOL_VERSION, "oracle-federation/0.1")
         descriptor = self.a.descriptor()
