@@ -12,6 +12,7 @@ import hashlib
 import json
 import secrets
 import time
+from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from cryptography.exceptions import InvalidSignature
