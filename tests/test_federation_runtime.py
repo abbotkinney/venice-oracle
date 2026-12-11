@@ -76,5 +76,31 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertIsNone(event["decision_ref"])
         self.assertEqual(event["deployment"]["status"], "not_deployed")
 
+    def test_loopback_status_api_is_read_only(self):
+        import json
+        import threading
+        from http.server import ThreadingHTTPServer
+        from urllib.request import urlopen, Request
+        from urllib.error import HTTPError
+        from venice_oracle.server import make_handler, validate_bind_host
+        validate_bind_host("127.0.0.1")
+        with self.assertRaises(ValueError):
+            validate_bind_host("0.0.0.0")
+        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.a))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.server_port}/v1/status", timeout=3) as response:
+                payload = json.loads(response.read())
+            self.assertIn("peers", payload)
+            request = Request(f"http://127.0.0.1:{server.server_port}/v1/status", method="POST")
+            with self.assertRaises(HTTPError) as error:
+                urlopen(request, timeout=3)
+            self.assertEqual(error.exception.code, 405)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
 if __name__ == "__main__":
     unittest.main()
