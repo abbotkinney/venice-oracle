@@ -146,12 +146,14 @@ class SrrCompatibilityAdapter:
         if self.authority is None:
             raise SrrCompatibilityError("persistent authority registry is required for SRR writes")
         try:
-            self.authority.require(assertion.asserted_by, "assertion.append", "namespace", assertion.namespace_id)
+            grant_id = self.authority.require(assertion.asserted_by, "assertion.append", "namespace", assertion.namespace_id)
         except AuthorityError as exc:
             raise SrrCompatibilityError(str(exc)) from exc
         if self.writer is None:
             raise SrrCompatibilityError("a node-bound assertion signer is required for SRR writes")
-        return self.writer(assertion.to_oracle_envelope())
+        envelope = assertion.to_oracle_envelope()
+        envelope["authority"]["authority_ref"] = grant_id
+        return self.writer(envelope)
 
     def _query(self, field: str, term: SrrTerm, *, namespace_id: str,
                graph_id: str | None = None, limit: int = 50,
