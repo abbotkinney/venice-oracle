@@ -70,7 +70,7 @@ read-only; it has no enrollment, authority, or mutation endpoints.
   in `prototypes/srr/compat.py` maps the previous Kernel-facing triple API
   into Oracle assertion envelopes; it does not create another SQLite schema.
 - Namespace publication and lifecycle revocation are distinct persisted grants. SRR reads use `assertion.read`; SRR writes require both reporter `assertion.append` authority and the local node signer; the node's own append grant is recorded in the governance event.
-- Assertion append, federation export/import, peer revocation, and lifecycle revocation are checked against exact, active, unexpired authority records. Grant and revocation transitions are written as schema-validated governance events.
+- Assertion append, federation export/import, peer revocation, and lifecycle revocation are checked against exact, active, unexpired authority records. Before a terminal lifecycle record can be exported, Oracle requires a matching schema-validated governance receipt and verifies that its retained grant was valid at the event time. A direct low-level lifecycle write without that receipt fails closed. Grant and revocation transitions are written as schema-validated governance events.
 - Local peer identity and each bilateral peer agreement/membership are pinned in SQLite. A changed local or remote key/scope fails closed; key rotation requires a separately reviewed workflow.
 - A remote peer's identity does not grant execution, resource access, policy
   authority, radio transmit, or Phonecian Supervisor leases.
