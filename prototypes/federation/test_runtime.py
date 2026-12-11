@@ -163,7 +163,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "namespaces": [NAMESPACE],
                     "revoke_namespaces": [NAMESPACE],
                 }},
-                authority=persistent_authority,
+                authority=persistent_authority, clock=lambda: 1796860800,
             )
             self.a.append_assertion(envelope("durable-replay"))
             challenge = self.a.create_challenge("oracle-b")
@@ -184,7 +184,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "namespaces": [NAMESPACE],
                     "revoke_namespaces": [NAMESPACE],
                 }},
-                authority=reopened_authority,
+                authority=reopened_authority, clock=lambda: 1796860800,
             )
             try:
                 with self.assertRaises(FederationError):
@@ -401,6 +401,27 @@ class FederationRuntimeTests(unittest.TestCase):
         result = restricted.receive_bundle(self.a._make_bundle("oracle-b", challenge["nonce"]))
         self.assertEqual(result["lifecycle_ignored"], 1)
         self.assertEqual(self.b_store.current_status("revocation-scope"), "recorded")
+
+    def test_challenge_ttl_is_sixty_seconds(self):
+        challenge = self.a.create_challenge("oracle-b")
+        self.b.clock = lambda: challenge["issued_at"] + 61
+        with self.assertRaises(FederationError):
+            self.b.accept_challenge(challenge)
+
+    def test_pending_challenge_limits_are_enforced(self):
+        outbound = [self.a.create_challenge("oracle-b") for _ in range(4)]
+        with self.assertRaises(FederationError):
+            self.a.create_challenge("oracle-b")
+        for challenge in outbound:
+            ack = self.b.accept_challenge(challenge)
+            self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        for _ in range(4):
+            challenge = self.a.create_challenge("oracle-b")
+            ack = self.b.accept_challenge(challenge)
+            self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        challenge = self.a.create_challenge("oracle-b")
+        with self.assertRaises(FederationError):
+            self.b.accept_challenge(challenge)
 
     def test_replayed_challenge_is_rejected(self):
         challenge = self.a.create_challenge("oracle-b")
