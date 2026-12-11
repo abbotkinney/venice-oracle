@@ -130,3 +130,11 @@ Use this ledger for consequential governance changes and verification milestones
 - **Independent review:** No PR #10 review submissions or inline review threads recorded at this entry.
 - **Approval:** Owner ratification pending. PR #10 remains draft, unmerged, and undeployed.
 - **Limitations:** Prototype only. No production key custody/HSM, automatic key rotation, trust-root distribution, distributed consensus/transactions, large-batch pagination, continuous sync scheduler, conflict adjudication workflow, rate limiting, production TLS termination, or deployment. Imported assertions remain claims, not authorization.
+
+
+### Oracle 0.4 follow-up — bounded assertion schema and latest runner attempt
+- **Additional hardening:** The canonical store now bounds graph identifiers, typed-term values, literal datatype/language metadata, evidence arrays and lifecycle reference arrays; IRI terms cannot carry literal metadata. Added negative tests for oversized terms and invalid typed literal metadata.
+- **Exact code head before this ledger addendum:** `c3a638fe0f73dd19de137682e69fe43081d773f7`.
+- **Latest CI attempt:** GitHub Actions run `48694511274` created on that head. Both jobs again completed with failure before any steps were allocated; job step arrays are empty and no log artifact exists. The federation and store test suites remain unexecuted in CI.
+- **Independent checks:** The federation JSON schema was parsed successfully as JSON, and an isolated Ed25519 key-generation/sign/verify primitive smoke test passed. These checks do not substitute for the runtime or two-node suite.
+- **Status:** No merge, deployment, key provisioning, or privilege activation.
