@@ -17,6 +17,12 @@ Venice Oracle is the cross-project governance, institutional-memory, registry, a
 7. [Oracle Operating Model](governance/ORACLE_OPERATING_MODEL.md)
 8. [Change and Verification Ledger](audit/CHANGE_AND_VERIFICATION_LEDGER.md)
 9. [Oracle Groundwork and Roadmap](groundwork/README.md)
+10. [Web4 Integration Assessment](governance/WEB4_INTEGRATION_ASSESSMENT.md)
+11. [Web4 R6 Adapter Prototype](prototypes/web4_adapter/README.md)
+12. [Agent and Resource Capability Assessment](agents/AGENT_CAPABILITY_AND_HIRING_PROTOCOL.md)
+13. [Resource and MCP Registry](registry/RESOURCES_AND_MCP.md)
+14. [Main Oracle Workspace](wireframes/MAIN_ORACLE_WORKSPACE.md)
+15. [System Flow](wireframes/SYSTEM_FLOW.md)
 
 ## Oracle 0.4 federation
 
