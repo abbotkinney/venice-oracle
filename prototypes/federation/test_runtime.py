@@ -161,6 +161,40 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             self.b.accept_challenge(challenge)
 
+    def test_two_independent_nodes_sync_over_http_transport(self):
+        import threading
+        from wsgiref.simple_server import make_server
+        from prototypes.federation.runtime import FederationHTTPApp, FederationHTTPClient
+
+        server_a = make_server("127.0.0.1", 0, FederationHTTPApp(self.a))
+        server_b = make_server("127.0.0.1", 0, FederationHTTPApp(self.b))
+        thread_a = threading.Thread(target=server_a.serve_forever, daemon=True)
+        thread_b = threading.Thread(target=server_b.serve_forever, daemon=True)
+        thread_a.start(); thread_b.start()
+        try:
+            self.a_store.add_assertion(envelope("http-a"))
+            client_a = FederationHTTPClient(self.a, f"http://127.0.0.1:{server_b.server_port}")
+            result_a = client_a.sync_once("oracle-b")
+            self.assertEqual(result_a["remote_result"]["inserted"], 1)
+            self.assertEqual(self.b_store.get_assertion("http-a")["assertion_id"], "http-a")
+
+            record_b = envelope("http-b")
+            record_b["triple"]["subject"]["value"] = "urn:venice:peer:beta"
+            self.b_store.add_assertion(record_b)
+            client_b = FederationHTTPClient(self.b, f"http://127.0.0.1:{server_a.server_port}")
+            result_b = client_b.sync_once("oracle-a")
+            self.assertEqual(result_b["remote_result"]["inserted"], 1)
+            self.assertEqual(self.a_store.get_assertion("http-b")["assertion_id"], "http-b")
+        finally:
+            server_a.shutdown(); server_b.shutdown()
+            server_a.server_close(); server_b.server_close()
+            thread_a.join(timeout=3); thread_b.join(timeout=3)
+
+    def test_non_loopback_http_transport_is_rejected(self):
+        from prototypes.federation.runtime import FederationHTTPClient
+        with self.assertRaises(FederationError):
+            FederationHTTPClient(self.a, "http://federation.example.net")
+
     def test_protocol_version_is_explicit(self):
         self.assertEqual(PROTOCOL_VERSION, "oracle-federation/0.1")
         descriptor = self.a.descriptor()
