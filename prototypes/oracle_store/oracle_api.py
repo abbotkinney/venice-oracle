@@ -39,12 +39,21 @@ def create_app(
     store: OracleAssertionStore,
     *,
     principal_resolver: PrincipalResolver = _deny_principal,
-    authorize: Authorizer = _deny_authorization,
+    authorize: Authorizer | None = None,
+    authority: Any = None,
     max_page_size: int = 100,
 ):
-    """Create a WSGI app; callers must inject trusted identity and policy checks."""
+    """Create a WSGI app; callers inject trusted identity and either host policy or Oracle grants."""
     if not 1 <= max_page_size <= 500:
         raise ValueError("max_page_size must be between 1 and 500")
+    if authority is not None:
+        if getattr(authority, "store", None) is not store or not callable(getattr(authority, "authorize", None)):
+            raise ValueError("authority registry must share the canonical Oracle store")
+        effective_authorize = lambda principal, action, namespace: authority.authorize(
+            principal, action, "namespace", namespace
+        )
+    else:
+        effective_authorize = authorize or _deny_authorization
 
     def app(environ, start_response):
         method = environ.get("REQUEST_METHOD", "GET").upper()
@@ -79,7 +88,7 @@ def create_app(
             except KeyError:
                 return respond("404 Not Found", {"error": "not_found"})
             namespace = record["graph"]["namespace_id"]
-            if not authorize(principal, "assertion.read", namespace):
+            if not effective_authorize(principal, "assertion.read", namespace):
                 return respond("404 Not Found", {"error": "not_found"})
             return respond("200 OK", {"assertion": record})
 
@@ -96,7 +105,7 @@ def create_app(
                 return respond("400 Bad Request", {"error": "invalid_limit"})
             if not 1 <= limit <= max_page_size:
                 return respond("400 Bad Request", {"error": "limit_out_of_range", "max_page_size": max_page_size})
-            if not authorize(principal, "relationship.read", namespace):
+            if not effective_authorize(principal, "relationship.read", namespace):
                 return respond("404 Not Found", {"error": "not_found"})
             rows = store.reverse_lookup(
                 {"term_type": "iri", "value": target},
