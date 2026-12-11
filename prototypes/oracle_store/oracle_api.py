@@ -119,7 +119,9 @@ def create_app(
                 if kind == "literal":
                     if datatype is not None: term["datatype"] = datatype
                     if language is not None: term["language"] = language
-                if kind not in ("iri", "literal") or (kind == "iri" and (datatype is not None or language is not None)):
+                if (kind not in ("iri", "literal") or len(value) > 2048
+                        or (kind == "iri" and (datatype is not None or language is not None))
+                        or (kind == "literal" and datatype is not None and language is not None)):
                     raise ValueError("invalid typed term")
             except ValueError:
                 return respond("400 Bad Request", {"error": "invalid_term_or_limit"})
