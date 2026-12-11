@@ -54,8 +54,9 @@ async function refresh() {
       (a.namespaces || []).join(", ")
     ]);
     fillTable("sync", data.sync_status, 5, s => [
-      s.peer_id, new Date(s.last_success_at * 1000).toISOString(),
-      s.age_seconds + "s", s.fresh ? "Fresh (<5m)" : "Stale", s.protocol_version
+      s.peer_id, s.last_success_at ? new Date(s.last_success_at * 1000).toISOString() : "Never",
+      s.age_seconds === null ? "—" : s.age_seconds + "s",
+      !s.known ? "Never synced" : (s.fresh ? "Fresh (<5m)" : "Stale"), s.protocol_version || "—"
     ]);
     fillTable("grants", data.authority_grants, 5, g => [
       g.principal_id, g.action, g.resource_type + ": " + g.resource_id, g.status, g.expires_at
