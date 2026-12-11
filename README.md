@@ -27,6 +27,15 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 13. [Main Oracle Workspace Wireframe](wireframes/MAIN_ORACLE_WORKSPACE.md)
 14. [Oracle Groundwork and Proposals](groundwork/README.md)
 
+## Federation runtime and status
+
+- [Federation Foundation 0.4](docs/FEDERATION_FOUNDATION_0.4.md)
+- [Read-only Oracle status dashboard](dashboard/index.html)
+- Runtime package: venice_oracle/
+- Local status service: python -m venice_oracle.server --db ./venice-oracle.sqlite --local-peer-id peer:local
+
+Oracle is the canonical store for peer identities, federation membership, scoped authority grants, persistent assertions, reverse relationships, and lifecycle events. RP13E/R-LINK remains a transport provider. The local status page is read-only and loopback-only; it is not a public enrollment or admin endpoint. The federation runtime is an implementation foundation under review, not a production-ready deployment.
+
 ## Operating model
 Project repositories remain authoritative for their own code. Designated protocol repositories remain authoritative for protocol specifications. Oracle indexes and governs cross-project records; it is not a required runtime dependency for local Venice network services.
 
