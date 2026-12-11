@@ -67,9 +67,25 @@ class OracleStore:
         self.db.commit()
     def close(self): self.db.close()
     def _event(self, kind, subject, payload):
+        recorded = utc_now()
         event_id = digest({"event_type":kind,"subject_id":subject,"payload":payload})
+        event = {
+            "schema_version": "0.1", "event_id": event_id, "event_type": kind,
+            "occurred_at": recorded, "recorded_at": recorded,
+            "subject": {"kind": kind.split(".", 1)[0], "id": subject},
+            "actor": {"principal": "local-runtime", "principal_type": "unknown", "human_operator": None},
+            "authority": {"basis": "runtime_observation", "scope": subject, "decision_ref": None,
+                          "grant_id": None, "policy_id": "oracle-authority-grants", "policy_version": "0.1"},
+            "decision_ref": None,
+            "source": {"system": "venice-oracle-runtime", "event_id": event_id},
+            "evidence": [],
+            "outcome": {"state": kind, "verification": "source_reported", "details": "Runtime lifecycle record; not an independent truth or authorization claim."},
+            "review": {"status": "not_required", "reviewer": None, "reviewed_commit": None, "evidence_ref": None},
+            "deployment": {"status": "not_deployed", "environment": None, "evidence_ref": None},
+            "correlation": {"command_id": None, "causation_id": None, "correlation_id": event_id}
+        }
         self.db.execute("INSERT OR IGNORE INTO lifecycle_events(event_id,event_type,subject_id,payload_json,recorded_at) VALUES(?,?,?,?,?)",
-            (event_id,kind,subject,canonical(payload).decode(),utc_now()))
+            (event_id,kind,subject,canonical(event).decode(),recorded))
     def register_peer(self, peer_id, public_key_b64):
         try: Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64,validate=True))
         except Exception as exc: raise FederationError("invalid Ed25519 public key") from exc
