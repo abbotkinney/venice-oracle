@@ -1,0 +1,99 @@
+{
+  "schema_version": "oracle-project-status/0.1",
+  "project": "Venice Oracle",
+  "updated_at": "2026-12-11",
+  "status": "Prototype foundation implemented · verification blocked",
+  "milestone": "0.4 Federation Foundation",
+  "summary": "Canonical assertion storage, reverse relationships, persistent scoped authority, independent peer identity and signed federation exchange are implemented on one draft integration branch. This is not yet a verified merge or production deployment.",
+  "primary_pr": {
+    "number": 10,
+    "title": "Venice Oracle 0.4 — canonical SRR and signed federation foundation",
+    "url": "https://github.com/abbotkinney/venice-oracle/pull/10",
+    "branch": "feat/oracle-0.4-federation-mainline",
+    "state": "draft"
+  },
+  "implemented": [
+    "One canonical SQLite assertion store with typed records, provenance, digests, immutable IDs, lifecycle history and indexed reverse lookups.",
+    "Kernel SRR compatibility facade over the same store; namespace-scoped reads and writes use persistent authority grants.",
+    "Persistent owner-scoped grants with exact action/resource scope, JSON Schema validation, expiry, revocation and append-only governance events.",
+    "Durable local identity and remote peer-key pins, bilateral federation agreements and membership records.",
+    "Schema-validated Ed25519 challenge/response and signed bundles; separate origin-node signatures preserve the original assertion signer across relays.",
+    "Replay protection, bounded challenge admission, idempotent imports and explicit conflict preservation.",
+    "Loopback-only read-only runtime dashboard and this static project-status index."
+  ],
+  "architecture": [
+    {
+      "name": "Venice Oracle",
+      "role": "Canonical federation records, peer identity, membership, provenance, scoped authority, revocation and governance history."
+    },
+    {
+      "name": "RP13E / R-LINK / CHIRP",
+      "role": "Transport, framing and adapter provider. Oracle does not duplicate the protocol registry."
+    },
+    {
+      "name": "Kernel / L-Web",
+      "role": "Resource resolution and execution. Consumes Oracle assertions under its own scoped authority; observations are not permissions."
+    },
+    {
+      "name": "Oscar / Phonecian",
+      "role": "Privileged-operation review and execution authority remain separate from federation membership."
+    }
+  ],
+  "gates": [
+    "Current PR #10 CI must execute on a real runner and pass; latest Actions jobs have failed before steps were allocated (runner ID 0, no logs). Tests are added but not verified by a running CI job.",
+    "Independent review must be recorded before merge. PR #10 remains draft and unmerged.",
+    "Connect the transport-neutral signed-bundle runtime to the separately owned RP13E/CHIRP application-payload carrier. PR #23 was not modified.",
+    "Add signed revocation/tombstone exchange for multi-peer propagation and durable cursor pagination beyond the bounded 100-record batch.",
+    "Provide an operator-managed key lifecycle, production WSGI/TLS deployment, request-level rate limiting, backup/restore, and independent interoperability tests.",
+    "Add continuous synchronization scheduling and conflict adjudication; no live peer synchronization or production readiness is claimed."
+  ],
+  "workstream": [
+    {
+      "name": "PR #10",
+      "state": "Draft · primary integration branch",
+      "url": "https://github.com/abbotkinney/venice-oracle/pull/10"
+    },
+    {
+      "name": "PR #3",
+      "state": "Closed · superseded by PR #10",
+      "url": "https://github.com/abbotkinney/venice-oracle/pull/3"
+    },
+    {
+      "name": "PR #4",
+      "state": "Closed · Registry Steward deferred for later rebase",
+      "url": "https://github.com/abbotkinney/venice-oracle/pull/4"
+    },
+    {
+      "name": "PR #2 / #6",
+      "state": "Closed · duplicate assertion-store/SRR lines consolidated",
+      "url": "https://github.com/abbotkinney/venice-oracle"
+    }
+  ],
+  "links": [
+    {
+      "name": "Repository",
+      "url": "https://github.com/abbotkinney/venice-oracle"
+    },
+    {
+      "name": "Change and verification ledger",
+      "url": "https://github.com/abbotkinney/venice-oracle/blob/main/audit/CHANGE_AND_VERIFICATION_LEDGER.md"
+    },
+    {
+      "name": "Federation foundation",
+      "url": "https://github.com/abbotkinney/venice-oracle/blob/main/groundwork/ORACLE_0.4_FEDERATION_FOUNDATION.md"
+    },
+    {
+      "name": "Federation runtime",
+      "url": "https://github.com/abbotkinney/venice-oracle/tree/main/prototypes/federation"
+    },
+    {
+      "name": "Authority grant schema",
+      "url": "https://github.com/abbotkinney/venice-oracle/blob/main/schemas/authority-grant.schema.json"
+    },
+    {
+      "name": "Governance event schema",
+      "url": "https://github.com/abbotkinney/venice-oracle/blob/main/schemas/governance-event.schema.json"
+    }
+  ],
+  "runtime_status_note": "Live local node metrics appear only when this page is served by prototypes.federation.status against a local Oracle SQLite database. A static host shows the committed project summary and merge gates only."
+}
