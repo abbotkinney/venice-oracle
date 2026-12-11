@@ -60,8 +60,11 @@ class FederationRuntimeTests(unittest.TestCase):
             ("owner:local", "peer.revoke", "peer", remote_peer_id),
         ]
         for index, (principal, action, resource_type, resource_id) in enumerate(grants):
+            grant_id = f"{local_peer_id}:fixture:{index}"
+            if authority.db.execute("SELECT 1 FROM authority_grants WHERE grant_id=?", (grant_id,)).fetchone():
+                continue
             authority.grant(
-                grant_id=f"{local_peer_id}:fixture:{index}", principal_id=principal,
+                grant_id=grant_id, principal_id=principal,
                 action=action, resource_type=resource_type, resource_id=resource_id,
                 issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
                 authority_evidence=["synthetic owner approval"], evidence=["test fixture"],
@@ -178,6 +181,7 @@ class FederationRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "oracle.sqlite3"
             store = OracleAssertionStore(path)
+            authority = self.authority_for(store, "oracle-b", "oracle-a")
             node = FederationNode(
                 store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
                 owned_namespaces=[NAMESPACE],
@@ -185,6 +189,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
                     "namespaces": [NAMESPACE], "revoke_namespaces": [],
                 }},
+                authority=authority,
             )
             row = store.db.execute(
                 "SELECT key_id,namespaces_json,revoke_namespaces_json,revoked FROM federation_peer_pins WHERE peer_id='oracle-a'"
@@ -201,6 +206,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
                     "namespaces": [NAMESPACE], "revoke_namespaces": [],
                 }},
+                authority=reopened_authority,
             )
             try:
                 self.assertEqual(reopened.peer_pin_history("oracle-a")[0]["event_type"], "pinned")
@@ -218,11 +224,12 @@ class FederationRuntimeTests(unittest.TestCase):
             }}
             node = FederationNode(
                 store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
-                owned_namespaces=[NAMESPACE], trusted_peers=config,
+                owned_namespaces=[NAMESPACE], trusted_peers=config, authority=authority,
             )
             node.revoke_peer("oracle-a", actor_ref="owner:local", reason="owner withdrew federation trust")
             store.close()
             reopened_store = OracleAssertionStore(path)
+            reopened_authority = self.authority_for(reopened_store, "oracle-b", "oracle-a")
             reopened = FederationNode(
                 reopened_store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
                 owned_namespaces=[NAMESPACE],
@@ -248,6 +255,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "key_id": "key-a-rotated", "public_key": public_key_b64(self.a_key.public_key()),
                     "namespaces": [NAMESPACE], "revoke_namespaces": [NAMESPACE],
                 }},
+                authority=self.b_authority,
             )
 
     def test_invalid_peer_configuration_types_are_rejected(self):
@@ -256,6 +264,7 @@ class FederationRuntimeTests(unittest.TestCase):
                 OracleAssertionStore(), peer_id="node-x", key_id="key-x",
                 private_key=Ed25519PrivateKey.generate(), owned_namespaces=[NAMESPACE],
                 trusted_peers={"node-y":{"key_id":True,"public_key":public_key_b64(self.b_key.public_key())}},
+                authority=self.a_authority,
             )
 
 
