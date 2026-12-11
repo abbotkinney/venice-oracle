@@ -83,6 +83,7 @@ class OracleAuthorityRegistry:
           BEGIN SELECT RAISE(ABORT,'revoked or expired authority grants cannot be reactivated'); END;
         """)
         self.db.commit()
+        self.expire_due()
 
     def _record_event(self, event_type: str, subject_id: str, *, actor: str,
                       grant_id: str | None, scope: str, details: str,
@@ -237,7 +238,6 @@ class OracleAuthorityRegistry:
     def matching_grant(self, principal_id: str, action: str, resource_type: str,
                        resource_id: str, *, now: str | None = None) -> dict[str, Any] | None:
         instant = _instant(now or _now())
-        self.expire_due(now=instant.isoformat().replace("+00:00", "Z"))
         rows = self.db.execute(
             """SELECT grant_json FROM authority_grants
                WHERE principal_id=? AND action=? AND resource_type=? AND resource_id=? AND status='active'""",
@@ -305,7 +305,6 @@ class OracleAuthorityRegistry:
         return event
 
     def list_grants(self) -> list[dict[str, Any]]:
-        self.expire_due()
         rows = self.db.execute("SELECT grant_json FROM authority_grants ORDER BY created_at,grant_id").fetchall()
         return [json.loads(row["grant_json"]) for row in rows]
 
