@@ -207,6 +207,7 @@ def create_status_app(db_path: str | Path, *, dashboard_dir: str | Path = DASHBO
             "/index.html": ("index.html", "text/html; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
             "/style.css": ("style.css", "text/css; charset=utf-8"),
+            "/project-status.json": ("project-status.json", "application/json; charset=utf-8"),
         }
         if path not in assets:
             return respond("404 Not Found", b'{"error":"not_found"}', "application/json; charset=utf-8")
