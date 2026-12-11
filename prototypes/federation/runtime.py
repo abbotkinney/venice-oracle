@@ -465,7 +465,8 @@ class FederationHTTPClient:
                  ssl_context=None):
         from urllib.parse import urlparse
         parsed = urlparse(base_url)
-        if parsed.scheme not in ("https", "http") or not parsed.netloc or parsed.path not in ("", "/"):
+        if (parsed.scheme not in ("https", "http") or not parsed.netloc or parsed.path not in ("", "/")
+                or parsed.query or parsed.fragment or parsed.username or parsed.password):
             raise FederationError("base_url must be an absolute HTTP(S) origin")
         if parsed.scheme == "http" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
             raise FederationError("non-loopback federation requires HTTPS")
@@ -515,6 +516,8 @@ class FederationHTTPApp:
     """Small WSGI adapter. Put behind HTTPS; signed peer messages are mandatory."""
 
     def __init__(self, node: FederationNode, *, max_body_bytes: int = 2_000_000):
+        if type(max_body_bytes) is not int or not 1024 <= max_body_bytes <= 10_000_000:
+            raise FederationError("max_body_bytes must be between 1024 and 10000000")
         self.node = node
         self.max_body_bytes = max_body_bytes
 
