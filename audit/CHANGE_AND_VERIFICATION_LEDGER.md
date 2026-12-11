@@ -143,3 +143,11 @@ Use this ledger for consequential governance changes and verification milestones
 - **Limitations:** no public enrollment, remote write API, key rotation, distributed consensus, signed revocation/tombstone exchange, complete sync cursor recovery, production deployment, or privileged external action. The status page is local-only.
 - **Verification:** GitHub Actions run 48701926922 reported both jobs failed, but the connector exposed no step annotations or logs; exact failure cause is not established. A clean passing run is required before merge. Earlier PR #3 run 48439697652 passed only the original contract-only head and does not verify these new runtime changes.
 - **Merge status:** not merged. Do not merge until current-head checks pass and review is complete.
+
+## 2026-12-11 — Federation identity and authority hardening
+
+- **Change:** Assertion records now carry an Ed25519 origin signature in addition to the signed transport bundle. Receivers verify the origin peer against their own active trusted-key registry, preserving the originating node's identity when records are relayed.
+- **Authority:** Sender-side export and receiver-side import use separate exact namespace grants. Runtime events record the grant ID used for assertion writes, exports, and imports. Grant validity is evaluated using timezone-aware timestamps.
+- **Status page:** Dashboard now reports federation records, memberships, enrolled peer state, authority grants, and per-peer namespace sync receipts. Peer enrollment state is explicitly not represented as live reachability.
+- **Latest verification:** Actions runs 48702896880, 48702900575, 48703092989, 48703053951, 48703102093, and 48703125543 reported failure. Their jobs were created but expose empty step lists, runner ID 0, and no downloadable logs through the connected GitHub interface. These results do not establish a source-code test failure or a passing test. The account/repository Actions runner availability or exact platform-side reason must be checked in GitHub Actions.
+- **Merge gate:** Current-head tests remain unverified. PR #3 is not merged; do not merge until a real runner executes both jobs successfully and independent review is recorded.
