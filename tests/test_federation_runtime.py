@@ -8,8 +8,8 @@ class FederationRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.a_id, self.b_id = Identity.generate("peer:a"), Identity.generate("peer:b")
-        self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a")
-        self.b = OracleStore(Path(self.tmp.name) / "b.sqlite", local_peer_id="peer:b")
+        self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a", owner_principal_id="owner:a")
+        self.b = OracleStore(Path(self.tmp.name) / "b.sqlite", local_peer_id="peer:b", owner_principal_id="owner:b")
         self.a.register_peer("peer:a", self.a_id.public_key_b64())
         self.a.register_peer("peer:b", self.b_id.public_key_b64())
         self.b.register_peer("peer:a", self.a_id.public_key_b64())
