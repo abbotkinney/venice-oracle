@@ -953,7 +953,7 @@ class FederationNode:
             "federation.bundle.imported", "peer", peer_id, actor=peer_id,
             actor_type="service", authority_basis="owner-issued federation.import grant",
             scope="peer:" + peer_id,
-            details="Signed bundle accepted after handshake, replay, signature and namespace checks.",
+            details=f"Signed bundle accepted: {inserted} new, {duplicates} duplicates, {conflicts} conflicts, {lifecycle_applied} lifecycle updates, {lifecycle_ignored} lifecycle updates ignored.",
             evidence_value=bundle_digest,
         )
         return {
