@@ -15,7 +15,7 @@ section{margin:14px 0;overflow:auto}h2{margin:0 0 12px;font-size:1.1rem}table{wi
 <section><h2>Recent lifecycle events</h2><table><thead><tr><th>Event</th><th>Subject</th><th>Recorded</th></tr></thead><tbody id="events"></tbody></table></section>
 <p>This page is read-only. It does not enroll peers, issue authority, or mutate Oracle records. Live data requires a separately configured authenticated local status API.</p>
 </main><script>
-const endpoint=new URLSearchParams(location.search).get("api");
+const endpoint=new URLSearchParams(location.search).get("api") || (location.protocol.startsWith("http") ? "/v1/status" : null);
 const cell=(row,key)=>{const td=document.createElement("td");td.textContent=row[key]??"—";return td};
 async function refresh(){const error=document.querySelector("#error");error.textContent="";
 if(!endpoint){error.textContent="Live status is not connected. The runtime status API must be configured before this page can display live records.";return}
