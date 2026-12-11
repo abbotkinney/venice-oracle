@@ -114,7 +114,7 @@ class FederationRuntimeTests(unittest.TestCase):
         replicated = self.b_store.get_assertion("assertion-a")
         self.assertEqual(replicated["integrity"]["origin_peer"], "oracle-a")
         self.assertTrue(replicated["integrity"]["signature"])
-        self.assertEqual(self.b_authority.recent_events(1)[0]["event_type"], "federation.bundle.imported")
+        self.assertEqual(self.a_authority.recent_events(1)[0]["event_type"], "federation.bundle.imported")
 
     def test_unsigned_local_assertion_cannot_be_exported(self):
         self.a_store.add_assertion(envelope("legacy-unsigned"))
