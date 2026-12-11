@@ -31,6 +31,15 @@ function fillList(id, items) {
   const list=$(id); list.replaceChildren();
   (items||[]).forEach(item=>{const li=document.createElement("li");li.textContent=typeof item==="string"?item:item.name+": "+item.role;list.appendChild(li);});
 }
+function fillArchitecture(items) {
+  const container=$("architecture");container.replaceChildren();
+  (items||[]).forEach(item=>{
+    const card=document.createElement("article");
+    const title=document.createElement("strong");title.textContent=item.name;
+    const role=document.createElement("p");role.textContent=item.role;
+    card.append(title,role);container.appendChild(card);
+  });
+}
 function fillLinks(items) {
   const container=$("workstream"); container.replaceChildren();
   (items||[]).forEach(item=>{
@@ -49,7 +58,7 @@ function renderProject(project) {
   if(project.primary_pr){$("project-pr").href=project.primary_pr.url;$("project-pr").textContent="PR #"+project.primary_pr.number+" · "+project.primary_pr.state;$("project-branch").textContent=project.primary_pr.branch;}
   fillList("implemented",project.implemented);
   fillList("gates",project.gates);
-  fillList("architecture",project.architecture);
+  fillArchitecture(project.architecture);
   fillLinks(project.workstream);
 }
 async function fetchProject() {
