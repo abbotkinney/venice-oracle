@@ -194,8 +194,122 @@ class FederationNode:
           BEFORE UPDATE ON federation_peer_events BEGIN SELECT RAISE(ABORT,'federation peer events are append-only'); END;
         CREATE TRIGGER IF NOT EXISTS trg_federation_peer_events_no_delete
           BEFORE DELETE ON federation_peer_events BEGIN SELECT RAISE(ABORT,'federation peer events are append-only'); END;
+        CREATE TABLE IF NOT EXISTS federation_local_identity (
+          singleton INTEGER PRIMARY KEY CHECK(singleton=1), peer_id TEXT NOT NULL,
+          key_id TEXT NOT NULL, public_key TEXT NOT NULL, pinned_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS federations (
+          federation_id TEXT PRIMARY KEY, label TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('active','suspended','closed')),
+          created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS federation_agreements (
+          agreement_id TEXT PRIMARY KEY, federation_id TEXT NOT NULL REFERENCES federations(federation_id),
+          local_peer_id TEXT NOT NULL, remote_peer_id TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('active','suspended','revoked')),
+          namespaces_json TEXT NOT NULL, revoke_namespaces_json TEXT NOT NULL,
+          approved_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+          UNIQUE(local_peer_id,remote_peer_id)
+        );
+        CREATE TABLE IF NOT EXISTS federation_memberships (
+          federation_id TEXT NOT NULL REFERENCES federations(federation_id),
+          peer_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('pending','active','revoked')),
+          agreement_id TEXT NOT NULL REFERENCES federation_agreements(agreement_id),
+          joined_at INTEGER NOT NULL, PRIMARY KEY(federation_id,peer_id)
+        );
         """)
+        self._pin_local_identity()
         self._load_or_pin_peers()
+
+    def _pin_local_identity(self) -> None:
+        public = public_key_b64(self.private_key.public_key())
+        row = self.store.db.execute("SELECT peer_id,key_id,public_key FROM federation_local_identity WHERE singleton=1").fetchone()
+        if row is None:
+            with self.store.db:
+                self.store.db.execute(
+                    "INSERT INTO federation_local_identity(singleton,peer_id,key_id,public_key,pinned_at) VALUES(1,?,?,?,?)",
+                    (self.peer_id, self.key_id, public, int(self.clock())),
+                )
+            return
+        if row["peer_id"] != self.peer_id or row["key_id"] != self.key_id or row["public_key"] != public:
+            raise FederationError("local peer identity/key differs from the durable local identity pin; key rotation requires an explicit reviewed workflow")
+
+    def _pair_federation_id(self, remote_peer_id: str) -> str:
+        pair = "\\0".join(sorted((self.peer_id, remote_peer_id)))
+        return "urn:venice:federation:pair:" + hashlib.sha256(pair.encode("utf-8")).hexdigest()
+
+    def _persist_agreement(self, remote_peer_id: str, config: Mapping[str, Any]) -> None:
+        now = int(self.clock())
+        federation_id = self._pair_federation_id(remote_peer_id)
+        agreement_id = "urn:venice:federation:agreement:" + hashlib.sha256(
+            (self.peer_id + "\\0" + remote_peer_id).encode("utf-8")
+        ).hexdigest()
+        namespaces_json = canonical_json(sorted(config["namespaces"])).decode("utf-8")
+        revoke_json = canonical_json(sorted(config["revoke_namespaces"])).decode("utf-8")
+        status = "revoked" if config["revoked"] else "active"
+        with self.store.db:
+            self.store.db.execute(
+                "INSERT OR IGNORE INTO federations(federation_id,label,status,created_at) VALUES(?,?,?,?)",
+                (federation_id, "Bilateral Oracle federation " + self.peer_id + " ↔ " + remote_peer_id,
+                 "suspended" if status == "revoked" else "active", now),
+            )
+            row = self.store.db.execute(
+                "SELECT * FROM federation_agreements WHERE local_peer_id=? AND remote_peer_id=?",
+                (self.peer_id, remote_peer_id),
+            ).fetchone()
+            if row is None:
+                self.store.db.execute(
+                    """INSERT INTO federation_agreements
+                    (agreement_id,federation_id,local_peer_id,remote_peer_id,status,namespaces_json,
+                     revoke_namespaces_json,approved_by,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (agreement_id,federation_id,self.peer_id,remote_peer_id,status,namespaces_json,
+                     revoke_json,"local-operator-config",now,now),
+                )
+                self.store.db.execute(
+                    "INSERT OR IGNORE INTO federation_memberships(federation_id,peer_id,status,agreement_id,joined_at) VALUES(?,?,?,?,?)",
+                    (federation_id,self.peer_id,"active",agreement_id,now),
+                )
+                self.store.db.execute(
+                    "INSERT OR IGNORE INTO federation_memberships(federation_id,peer_id,status,agreement_id,joined_at) VALUES(?,?,?,?,?)",
+                    (federation_id,remote_peer_id,status,agreement_id,now),
+                )
+                self.authority.record_event(
+                    "federation.created","federation",federation_id,actor="local-operator-config",
+                    actor_type="service",authority_basis="out-of-band-local-operator-configuration",
+                    scope="federation:"+federation_id,details="Bilateral peer agreement persisted.",
+                    evidence_value=agreement_id,
+                )
+                self.authority.record_event(
+                    "peer.approved","peer",remote_peer_id,actor="local-operator-config",
+                    actor_type="service",authority_basis="out-of-band-local-operator-configuration",
+                    scope="peer:"+remote_peer_id,details="Remote peer key and namespace scope pinned.",
+                    evidence_value=agreement_id,
+                )
+                self.authority.record_event(
+                    "federation.membership_changed","peer",remote_peer_id,actor="local-operator-config",
+                    actor_type="service",authority_basis="out-of-band-local-operator-configuration",
+                    scope="federation:"+federation_id,details="Peer admitted to bilateral federation.",
+                    evidence_value=agreement_id,
+                )
+            else:
+                if (row["agreement_id"] != agreement_id or row["federation_id"] != federation_id
+                        or row["namespaces_json"] != namespaces_json
+                        or row["revoke_namespaces_json"] != revoke_json):
+                    raise FederationError("persisted federation agreement differs from local operator configuration")
+                if status == "revoked" and row["status"] != "revoked":
+                    self.store.db.execute(
+                        "UPDATE federation_agreements SET status='revoked',updated_at=? WHERE agreement_id=?",
+                        (now,agreement_id),
+                    )
+                    self.store.db.execute(
+                        "UPDATE federation_memberships SET status='revoked' WHERE federation_id=? AND peer_id=?",
+                        (federation_id,remote_peer_id),
+                    )
+                    self.store.db.execute(
+                        "UPDATE federations SET status='suspended' WHERE federation_id=?",
+                        (federation_id,),
+                    )
 
     def _load_or_pin_peers(self) -> None:
         """Persist operator-pinned peer identities and immutable scope agreements.
@@ -225,12 +339,13 @@ class FederationNode:
                         (peer_id, "pinned", config["key_id"], "local-operator-config",
                          "initial out-of-band peer pin and namespace agreement", now),
                     )
-                    if config["revoked"]:
+                        if config["revoked"]:
                         self.store.db.execute(
                             "INSERT INTO federation_peer_events(peer_id,event_type,key_id,actor_ref,reason,occurred_at) VALUES(?,?,?,?,?,?)",
                             (peer_id, "revoked", config["key_id"], "local-operator-config",
                              "peer configured revoked at initial pin", now),
                         )
+                self._persist_agreement(peer_id, config)
                 continue
             if (row["key_id"] != config["key_id"] or row["public_key"] != config["public_key"]
                     or row["namespaces_json"] != namespaces_json
@@ -246,6 +361,7 @@ class FederationNode:
                     "SELECT * FROM federation_peer_pins WHERE peer_id=?", (peer_id,)
                 ).fetchone()
             config["revoked"] = bool(row["revoked"])
+            self._persist_agreement(peer_id, config)
 
     def revoke_peer(self, remote_peer_id: str, *, actor_ref: str, reason: str) -> dict[str, Any]:
         """Durably revoke a pinned peer; there is intentionally no implicit reactivation."""
@@ -275,6 +391,28 @@ class FederationNode:
                 "INSERT INTO federation_peer_events(peer_id,event_type,key_id,actor_ref,reason,occurred_at) VALUES(?,?,?,?,?,?)",
                 (remote_peer_id, "revoked", row["key_id"], actor_ref, reason, now),
             )
+            agreement = self.store.db.execute(
+                "SELECT agreement_id,federation_id FROM federation_agreements WHERE local_peer_id=? AND remote_peer_id=?",
+                (self.peer_id, remote_peer_id),
+            ).fetchone()
+            if agreement:
+                self.store.db.execute("UPDATE federation_agreements SET status='revoked',updated_at=? WHERE agreement_id=?",(now,agreement["agreement_id"]))
+                self.store.db.execute("UPDATE federation_memberships SET status='revoked' WHERE federation_id=? AND peer_id=?",(agreement["federation_id"],remote_peer_id))
+                self.store.db.execute("UPDATE federations SET status='suspended' WHERE federation_id=?",(agreement["federation_id"],))
+            self.authority.record_event(
+                "peer.revoked","peer",remote_peer_id,actor=actor_ref,
+                actor_type=self.authority.owner_principal_type,
+                authority_basis="owner-issued peer.revoke grant",
+                scope="peer:"+remote_peer_id,details=reason,evidence_value=agreement["agreement_id"] if agreement else remote_peer_id,
+            )
+            if agreement:
+                self.authority.record_event(
+                    "federation.membership_changed","peer",remote_peer_id,actor=actor_ref,
+                    actor_type=self.authority.owner_principal_type,
+                    authority_basis="owner-issued peer.revoke grant",
+                    scope="federation:"+agreement["federation_id"],
+                    details="Peer membership revoked.",evidence_value=agreement["agreement_id"],
+                )
         self.trusted_peers[remote_peer_id]["revoked"] = True
         return {"peer_id": remote_peer_id, "revoked": True, "changed": True}
 
