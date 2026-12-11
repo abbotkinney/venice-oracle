@@ -29,6 +29,8 @@ jobs:
         run: python -m unittest discover -s prototypes/srr -p 'test_*.py' -v
       - name: Run two-node federation tests
         run: python -m unittest discover -s prototypes/federation -p 'test_*.py' -v
+      - name: Validate federation message schema JSON
+        run: python -m json.tool schemas/federation-message-0.1.schema.json > /dev/null
       - name: Compile Python sources
         run: python -m compileall -q prototypes
   governance-files:
