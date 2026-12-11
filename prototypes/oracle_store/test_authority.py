@@ -47,11 +47,19 @@ class OracleAuthorityRegistryTests(unittest.TestCase):
             self.authority.revoke("grant-a", issuer_id="peer:a", reason="unauthorized")
 
     def test_expired_grant_denies(self):
-        self.grant(expires_at="2026-01-01T00:00:00Z")
+        self.authority.grant(
+            grant_id="grant-a", principal_id="peer:a", action="federation.import",
+            resource_type="namespace", resource_id="urn:ns:public", issuer_id="owner:local",
+            not_before="2025-01-01T00:00:00Z", expires_at="2026-01-01T00:00:00Z",
+            authority_evidence=["owner approval fixture"], evidence=["test evidence"],
+        )
         self.assertFalse(self.authority.authorize(
             "peer:a", "federation.import", "namespace", "urn:ns:public",
             now="2026-12-11T00:00:00Z",
         ))
+        row = self.store.db.execute("SELECT status FROM authority_grants WHERE grant_id='grant-a'").fetchone()
+        self.assertEqual(row["status"], "expired")
+        self.assertEqual(self.authority.recent_events(1)[0]["event_type"], "authority.expired")
 
     def test_revocation_persists_and_is_audited(self):
         self.grant()
