@@ -151,6 +151,10 @@ class FederationNode:
           assertion_id TEXT NOT NULL, local_digest TEXT NOT NULL, remote_digest TEXT NOT NULL,
           observed_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS federation_peer_state (
+          peer_id TEXT PRIMARY KEY, last_success_at INTEGER NOT NULL,
+          protocol_version TEXT NOT NULL, last_bundle_digest TEXT NOT NULL
+        );
         """)
 
     def descriptor(self) -> dict[str, Any]:
@@ -168,6 +172,8 @@ class FederationNode:
 
     def _trusted_descriptor(self, descriptor: Mapping[str, Any]) -> tuple[str, dict[str, Any], Ed25519PublicKey]:
         peer_id = descriptor.get("peer_id")
+        if not isinstance(peer_id, str) or not peer_id:
+            raise FederationError("peer descriptor requires a peer_id")
         config = self.trusted_peers.get(peer_id)
         if not config or config["revoked"]:
             raise FederationError("unknown or revoked peer")
@@ -177,6 +183,9 @@ class FederationNode:
             raise FederationError("peer key does not match the locally pinned identity")
         key = _public_key(config["public_key"])
         _verify(key, descriptor)
+        created_at = descriptor.get("created_at")
+        if not isinstance(created_at, int) or abs(int(self.clock()) - created_at) > self.max_clock_skew:
+            raise FederationError("stale peer descriptor")
         versions = descriptor.get("protocol_versions", [])
         if PROTOCOL_VERSION not in versions:
             raise FederationError("no mutually supported federation protocol version")
@@ -237,10 +246,19 @@ class FederationNode:
             raise FederationError("challenge acknowledgement peer binding mismatch")
         if acknowledgement.get("nonce") != challenge.get("nonce"):
             raise FederationError("challenge acknowledgement nonce mismatch")
-        _peer, _config, key = self._trusted_descriptor(acknowledgement.get("descriptor", {}))
+        ack_peer, _config, key = self._trusted_descriptor(acknowledgement.get("descriptor", {}))
+        if ack_peer != remote_peer_id:
+            raise FederationError("challenge acknowledgement descriptor mismatch")
         _verify(key, acknowledgement)
         if abs(int(self.clock()) - int(acknowledgement.get("issued_at", 0))) > self.max_clock_skew:
             raise FederationError("stale challenge acknowledgement")
+        with self.store.db:
+            changed = self.store.db.execute(
+                "UPDATE federation_challenges SET consumed=1 WHERE peer_id=? AND nonce=? AND direction='outbound' AND consumed=0",
+                (remote_peer_id, challenge.get("nonce")),
+            ).rowcount
+            if changed != 1:
+                raise FederationError("unknown or replayed outbound challenge")
 
     def _make_bundle(self, remote_peer_id: str, nonce: str) -> dict[str, Any]:
         records = []
@@ -366,11 +384,34 @@ class FederationNode:
                 "UPDATE federation_challenges SET consumed=1 WHERE peer_id=? AND nonce=? AND direction='inbound'",
                 (peer_id, nonce),
             )
+            self.store.db.execute(
+                "INSERT INTO federation_peer_state(peer_id,last_success_at,protocol_version,last_bundle_digest) VALUES(?,?,?,?) "
+                "ON CONFLICT(peer_id) DO UPDATE SET last_success_at=excluded.last_success_at, "
+                "protocol_version=excluded.protocol_version,last_bundle_digest=excluded.last_bundle_digest",
+                (peer_id, now, PROTOCOL_VERSION, bundle_digest),
+            )
         return {
             "peer_id": peer_id, "inserted": inserted, "duplicates": duplicates,
             "lifecycle_applied": lifecycle_applied, "lifecycle_ignored": lifecycle_ignored,
             "conflicts": conflicts, "accepted": inserted + duplicates,
             "protocol_version": PROTOCOL_VERSION,
+        }
+
+    def peer_status(self, remote_peer_id: str, *, freshness_seconds: int = 300) -> dict[str, Any]:
+        """Report synchronization freshness only; it is not a trust or authority grant."""
+        if not 1 <= freshness_seconds <= 86400:
+            raise FederationError("freshness_seconds must be between 1 and 86400")
+        row = self.store.db.execute(
+            "SELECT last_success_at,protocol_version FROM federation_peer_state WHERE peer_id=?",
+            (remote_peer_id,),
+        ).fetchone()
+        if row is None:
+            return {"peer_id": remote_peer_id, "known": False, "fresh": False, "last_success_at": None}
+        age = max(0, int(self.clock()) - int(row["last_success_at"]))
+        return {
+            "peer_id": remote_peer_id, "known": True, "fresh": age <= freshness_seconds,
+            "last_success_at": int(row["last_success_at"]), "age_seconds": age,
+            "protocol_version": row["protocol_version"],
         }
 
     def synchronize(self, remote: "FederationNode") -> dict[str, Any]:
