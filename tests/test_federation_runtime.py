@@ -79,6 +79,17 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertFalse(self.a.authorize("peer:b", "federation.import", "venice:private"))
 
 
+
+    def test_revoked_local_peer_cannot_append_or_export(self):
+        self.a.revoke_peer("peer:a", "local identity disabled")
+        with self.assertRaises(FederationError):
+            self.a.append_assertion(identity=self.a_id, principal_id="peer:a", namespace="venice:public",
+                graph_id="g", subject="peer:a", predicate="peer:status",
+                object_term={"kind":"literal","value":"active"},
+                provenance={"source":"test","evidence":"test"})
+        with self.assertRaises(FederationError):
+            self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
+
     def test_non_owner_cannot_issue_or_revoke_authority(self):
         with self.assertRaises(FederationError):
             self.a.grant_authority("bad-grant", "peer:a", "assertion.append", "namespace",
