@@ -54,6 +54,7 @@ class OracleStatusTests(unittest.TestCase):
         self.assertEqual(data["counts"]["federations"], 1)
         self.assertEqual(data["counts"]["memberships"], 2)
         self.assertEqual(data["peers"][0]["peer_id"], "oracle-remote")
+        self.assertEqual(data["sync_status"][0]["known"], False)
 
     def test_non_loopback_status_is_denied(self):
         status, body, _ = self.request("/v1/status", remote="203.0.113.10")
