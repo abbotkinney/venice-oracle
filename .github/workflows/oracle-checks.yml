@@ -35,6 +35,7 @@ jobs:
           python -m json.tool schemas/federation-message-0.1.schema.json > /dev/null
           python -m json.tool schemas/authority-grant.schema.json > /dev/null
           python -m json.tool schemas/governance-event.schema.json > /dev/null
+          python -m json.tool dashboard/project-status.json > /dev/null
       - name: Compile Python sources
         run: python -m compileall -q prototypes
   governance-files:
@@ -46,6 +47,8 @@ jobs:
           test -s README.md
           test -s dashboard/index.html
           test -s dashboard/app.js
+          test -s dashboard/style.css
+          test -s dashboard/project-status.json
           test -s prototypes/federation/status.py
           test -s prototypes/oracle_store/authority.py
           test -s schemas/authority-grant.schema.json
