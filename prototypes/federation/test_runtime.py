@@ -55,6 +55,7 @@ class FederationRuntimeTests(unittest.TestCase):
         authority = OracleAuthorityRegistry(store, owner_principal_id="owner:local")
         grants = [
             (local_peer_id, "federation.export", "namespace", NAMESPACE),
+            (local_peer_id, "assertion.append", "namespace", NAMESPACE),
             (remote_peer_id, "federation.import", "namespace", NAMESPACE),
             (remote_peer_id, "federation.lifecycle.revoke", "namespace", NAMESPACE),
             ("owner:local", "peer.revoke", "peer", remote_peer_id),
@@ -210,6 +211,13 @@ class FederationRuntimeTests(unittest.TestCase):
             ).fetchone()
             self.assertEqual(row["key_id"], "key-a")
             self.assertEqual(row["revoked"], 0)
+            local_identity = store.db.execute("SELECT peer_id,key_id FROM federation_local_identity WHERE singleton=1").fetchone()
+            self.assertEqual((local_identity["peer_id"], local_identity["key_id"]), ("oracle-b", "key-b"))
+            agreement = store.db.execute("SELECT status,namespaces_json FROM federation_agreements WHERE local_peer_id='oracle-b' AND remote_peer_id='oracle-a'").fetchone()
+            self.assertEqual(agreement["status"], "active")
+            self.assertEqual(agreement["namespaces_json"], '["' + NAMESPACE + '"]')
+            memberships = store.db.execute("SELECT peer_id,status FROM federation_memberships ORDER BY peer_id").fetchall()
+            self.assertEqual([(row["peer_id"], row["status"]) for row in memberships], [("oracle-a", "active"), ("oracle-b", "active")])
             store.close()
             reopened_store = OracleAssertionStore(path)
             reopened_authority = self.authority_for(reopened_store, "oracle-b", "oracle-a")
@@ -226,6 +234,18 @@ class FederationRuntimeTests(unittest.TestCase):
                 self.assertEqual(reopened.peer_pin_history("oracle-a")[0]["event_type"], "pinned")
             finally:
                 reopened_store.close()
+
+    def test_local_identity_key_rotation_requires_explicit_workflow(self):
+        with self.assertRaises(FederationError):
+            FederationNode(
+                self.b_store, peer_id="oracle-b", key_id="key-b-rotated",
+                private_key=Ed25519PrivateKey.generate(), owned_namespaces=[NAMESPACE],
+                trusted_peers={"oracle-a": {
+                    "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
+                    "namespaces": [NAMESPACE], "revoke_namespaces": [NAMESPACE],
+                }},
+                authority=self.b_authority,
+            )
 
     def test_peer_revocation_is_durable_and_sticky(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -255,6 +275,10 @@ class FederationRuntimeTests(unittest.TestCase):
             try:
                 self.assertTrue(reopened.trusted_peers["oracle-a"]["revoked"])
                 self.assertEqual(reopened.peer_pin_history("oracle-a")[-1]["event_type"], "revoked")
+                membership = reopened_store.db.execute("SELECT status FROM federation_memberships WHERE peer_id='oracle-a'").fetchone()
+                agreement = reopened_store.db.execute("SELECT status FROM federation_agreements WHERE remote_peer_id='oracle-a'").fetchone()
+                self.assertEqual(membership["status"], "revoked")
+                self.assertEqual(agreement["status"], "revoked")
                 with self.assertRaises(FederationError):
                     reopened.accept_challenge(self.a.create_challenge("oracle-b"))
             finally:
