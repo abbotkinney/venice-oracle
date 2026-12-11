@@ -696,10 +696,13 @@ class FederationNode:
         except (InvalidSignature, ValueError) as exc:
             raise FederationError("assertion origin signature verification failed") from exc
 
-    def srr_adapter(self):
+    def srr_adapter(self, principal_id: str | None = None):
         """Return the Kernel SRR facade wired to this node's authority and signer."""
         from prototypes.srr.compat import SrrCompatibilityAdapter
-        return SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.append_assertion)
+        return SrrCompatibilityAdapter(
+            self.store, authority=self.authority, writer=self.append_assertion,
+            principal_id=principal_id or self.peer_id,
+        )
 
     def _make_bundle(self, remote_peer_id: str, nonce: str) -> dict[str, Any]:
         records = []
