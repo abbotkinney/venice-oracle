@@ -44,7 +44,7 @@
     "Current PR #10 CI must execute on a real runner and pass; latest Actions jobs have failed before steps were allocated (runner ID 0, no logs). Tests are added but not verified by a running CI job.",
     "Independent review must be recorded before merge. PR #10 remains draft and unmerged.",
     "Connect the transport-neutral signed-bundle runtime to the separately owned RP13E/CHIRP application-payload carrier. PR #23 was not modified.",
-    "Add signed revocation/tombstone exchange for multi-peer propagation and durable cursor pagination beyond the bounded 100-record batch.",
+    "Add signed peer-identity and authority-grant revocation/tombstone propagation across multiple peers and durable cursor pagination beyond the bounded 100-record batch.",
     "Provide an operator-managed key lifecycle, production WSGI/TLS deployment, request-level rate limiting, backup/restore, and independent interoperability tests.",
     "Add continuous synchronization scheduling and conflict adjudication; no live peer synchronization or production readiness is claimed."
   ],
