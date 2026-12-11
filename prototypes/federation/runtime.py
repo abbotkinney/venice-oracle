@@ -229,6 +229,44 @@ class FederationNode:
           agreement_id TEXT NOT NULL REFERENCES federation_agreements(agreement_id),
           joined_at INTEGER NOT NULL, PRIMARY KEY(federation_id,peer_id)
         );
+        CREATE TRIGGER IF NOT EXISTS trg_local_identity_no_update
+          BEFORE UPDATE ON federation_local_identity BEGIN SELECT RAISE(ABORT,'local peer identity pin is immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_local_identity_no_delete
+          BEFORE DELETE ON federation_local_identity BEGIN SELECT RAISE(ABORT,'local peer identity pin is retained'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_peer_pins_immutable
+          BEFORE UPDATE ON federation_peer_pins
+          WHEN NEW.key_id != OLD.key_id OR NEW.public_key != OLD.public_key
+            OR NEW.namespaces_json != OLD.namespaces_json
+            OR NEW.revoke_namespaces_json != OLD.revoke_namespaces_json
+            OR NEW.pinned_at != OLD.pinned_at
+            OR (OLD.revoked=1 AND NEW.revoked=0)
+          BEGIN SELECT RAISE(ABORT,'peer identity and scope pins are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_peer_pins_no_delete
+          BEFORE DELETE ON federation_peer_pins BEGIN SELECT RAISE(ABORT,'peer pins are retained'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_agreements_immutable_scope
+          BEFORE UPDATE ON federation_agreements
+          WHEN NEW.agreement_id != OLD.agreement_id OR NEW.federation_id != OLD.federation_id
+            OR NEW.local_peer_id != OLD.local_peer_id OR NEW.remote_peer_id != OLD.remote_peer_id
+            OR NEW.namespaces_json != OLD.namespaces_json
+            OR NEW.revoke_namespaces_json != OLD.revoke_namespaces_json
+            OR NEW.approved_by != OLD.approved_by OR NEW.created_at != OLD.created_at
+          BEGIN SELECT RAISE(ABORT,'federation agreement identity and scope are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_agreements_no_reactivation
+          BEFORE UPDATE ON federation_agreements
+          WHEN OLD.status IN ('suspended','revoked') AND NEW.status='active'
+          BEGIN SELECT RAISE(ABORT,'suspended or revoked agreements cannot be reactivated'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_memberships_no_reactivation
+          BEFORE UPDATE ON federation_memberships
+          WHEN OLD.status='revoked' AND NEW.status!='revoked'
+          BEGIN SELECT RAISE(ABORT,'revoked federation membership cannot be reactivated'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_memberships_no_delete
+          BEFORE DELETE ON federation_memberships BEGIN SELECT RAISE(ABORT,'federation memberships are retained'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federations_no_reactivation
+          BEFORE UPDATE ON federations
+          WHEN OLD.status IN ('suspended','closed') AND NEW.status='active'
+          BEGIN SELECT RAISE(ABORT,'suspended or closed federation cannot be reactivated'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_federations_no_delete
+          BEFORE DELETE ON federations BEGIN SELECT RAISE(ABORT,'federation records are retained'); END;
         """)
         self._pin_local_identity()
         self._load_or_pin_peers()
