@@ -26,6 +26,7 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 17. [Oracle 0.4 Federation Foundation](groundwork/ORACLE_0.4_FEDERATION_FOUNDATION.md)
 18. [Federation Runtime Prototype](prototypes/federation/README.md)
 19. [Kernel SRR Compatibility Facade](prototypes/srr/README.md)
+20. [RP13E–Oracle Federation Adapter Contract](groundwork/RP13E-CHIRP-ORACLE-FEDERATION-ADAPTER-CONTRACT-0.1.md)
 
 ## Operating model
 Project repositories remain authoritative for their own code. Designated protocol repositories remain authoritative for protocol specifications. Oracle indexes and governs cross-project records; it is not a required runtime dependency for local Venice network services.
