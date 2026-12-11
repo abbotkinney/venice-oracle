@@ -34,7 +34,7 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 - [Federation Foundation 0.4](docs/FEDERATION_FOUNDATION_0.4.md)
 - [Read-only Oracle status dashboard](dashboard/index.html)
 - Runtime package: venice_oracle/
-- Local status service: python -m venice_oracle.server --db ./venice-oracle.sqlite --local-peer-id peer:local
+- Local status service: python -m venice_oracle.server --db ./venice-oracle.sqlite --local-peer-id peer:local --owner-principal-id owner:local
 
 Oracle is the canonical store for peer identities, federation membership, scoped authority grants, persistent assertions, reverse relationships, and lifecycle events. RP13E/R-LINK remains a transport provider. The local status page is read-only and loopback-only; it is not a public enrollment or admin endpoint. The federation runtime is an implementation foundation under review, not a production-ready deployment.
 
