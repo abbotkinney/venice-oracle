@@ -2,13 +2,14 @@
 
 This prototype implements a transport-neutral, two-way federation exchange over
 the canonical Oracle assertion store. It uses Ed25519 peer keys, signed peer
-descriptors, fresh challenge/response handshakes, signed assertion bundles,
-explicit namespace allowlists, idempotent assertion IDs, conflict records,
-and scoped lifecycle revocation.
+descriptors, fresh challenge/response handshakes, signed transport bundles and
+per-assertion origin signatures. It persists local identity pins, bilateral
+federation agreements, membership, scoped authority grants, sync receipts,
+conflicts, and revocation history in the same SQLite database.
 
 ## Install and test
 
-Python 3.12 is used by CI. Install the sole runtime dependency and run tests
+Python 3.12 is used by CI. Install the runtime dependencies and run tests
 from the repository root:
 
 ```sh
@@ -38,8 +39,9 @@ out-of-band pin update; there is no trust-on-first-use behavior.
    receiver binding; it records the nonce and returns a signed acknowledgement.
 3. Initiator verifies the acknowledgement and its nonce/peer binding.
 4. Initiator sends a signed, bounded assertion bundle bound to that nonce.
-5. Receiver verifies signature, freshness, one-time nonce, recipient, schema,
-   content digest, and namespace allowlist before importing records.
+5. Receiver validates the federation-message JSON Schema, sender signature,
+   freshness, one-time nonce, recipient, content digest, each origin-node
+   signature, persisted authority grant, and local namespace allowlist.
 6. The reverse direction repeats with a separate nonce.
 
 The WSGI adapter exposes:
@@ -48,17 +50,28 @@ The WSGI adapter exposes:
 - `POST /v1/federation/challenge`
 - `POST /v1/federation/sync`
 
-The HTTP adapter requires HTTPS for non-loopback requests. Put it behind a
+The federation HTTP adapter requires HTTPS for non-loopback requests. Put it behind a
 proper TLS reverse proxy and add network rate limits / request logging before
-any public deployment. Signed messages authenticate a pinned peer; they do
+any public deployment. Signed messages authenticate pinned peers; they do
 not protect availability against denial-of-service traffic.
+
+For local operator visibility, run the separate read-only dashboard service:
+
+\`\`\`sh
+python -m prototypes.federation.status --db ./venice-oracle.sqlite --port 8766
+\`\`\`
+
+Open http://127.0.0.1:8766/. It binds only to loopback and opens the database
+read-only; it has no enrollment, authority, or mutation endpoints.
 
 ## Scope and conflict rules
 
 - The assertion store remains the only canonical record store. The SRR facade
   in `prototypes/srr/compat.py` maps the previous Kernel-facing triple API
   into Oracle assertion envelopes; it does not create another SQLite schema.
-- Namespace publication and lifecycle revocation are distinct grants.
+- Namespace publication and lifecycle revocation are distinct persisted grants.
+- Assertion append, federation export/import, peer revocation, and lifecycle revocation are checked against exact, active, unexpired authority records. Grant and revocation transitions are written as schema-validated governance events.
+- Local peer identity and each bilateral peer agreement/membership are pinned in SQLite. A changed local or remote key/scope fails closed; key rotation requires a separately reviewed workflow.
 - A remote peer's identity does not grant execution, resource access, policy
   authority, radio transmit, or Phonecian Supervisor leases.
 - Imported assertions remain claims with their original provenance. The
@@ -79,7 +92,9 @@ not protect availability against denial-of-service traffic.
 Prototype only: no production key custody, hardware-backed signing, automated
 key rotation, global trust roots, quorum/consensus, distributed transaction,
 conflict adjudication workflow, large-scale pagination, continuous background
-sync, rate limiting, or production deployment. The local two-node harness
+sync, rate limiting, or production deployment. Federation export currently
+fails closed if a namespace exceeds the bounded batch; durable cursor pagination
+is still required. The local two-node harness
 exercises the same signed protocol steps but is not a substitute for an
 independent network interoperability test.
 
