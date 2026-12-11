@@ -5,6 +5,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from prototypes.oracle_store.store import OracleAssertionStore
+from prototypes.oracle_store.authority import OracleAuthorityRegistry
 from prototypes.federation.runtime import (
     FederationError, FederationNode, PROTOCOL_VERSION, public_key_b64,
 )
@@ -41,12 +42,31 @@ class FederationRuntimeTests(unittest.TestCase):
         self.b_store = OracleAssertionStore()
         self.a_key = Ed25519PrivateKey.generate()
         self.b_key = Ed25519PrivateKey.generate()
+        self.a_authority = self.authority_for(self.a_store, "oracle-a", "oracle-b")
+        self.b_authority = self.authority_for(self.b_store, "oracle-b", "oracle-a")
         self.a = self.node("oracle-a", "key-a", self.a_key, self.a_store, "oracle-b", "key-b", self.b_key)
         self.b = self.node("oracle-b", "key-b", self.b_key, self.b_store, "oracle-a", "key-a", self.a_key)
 
     def tearDown(self):
         self.a_store.close()
         self.b_store.close()
+
+    def authority_for(self, store, local_peer_id, remote_peer_id):
+        authority = OracleAuthorityRegistry(store, owner_principal_id="owner:local")
+        grants = [
+            (local_peer_id, "federation.export", "namespace", NAMESPACE),
+            (remote_peer_id, "federation.import", "namespace", NAMESPACE),
+            (remote_peer_id, "federation.lifecycle.revoke", "namespace", NAMESPACE),
+            ("owner:local", "peer.revoke", "peer", remote_peer_id),
+        ]
+        for index, (principal, action, resource_type, resource_id) in enumerate(grants):
+            authority.grant(
+                grant_id=f"{local_peer_id}:fixture:{index}", principal_id=principal,
+                action=action, resource_type=resource_type, resource_id=resource_id,
+                issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
+                authority_evidence=["synthetic owner approval"], evidence=["test fixture"],
+            )
+        return authority
 
     def node(self, peer_id, key_id, key, store, remote_id, remote_key_id, remote_key,
              namespaces=(NAMESPACE,), revoke_namespaces=(NAMESPACE,), clock=lambda: 1796860800):
@@ -59,6 +79,7 @@ class FederationRuntimeTests(unittest.TestCase):
                 "namespaces": list(namespaces),
                 "revoke_namespaces": list(revoke_namespaces),
             }},
+            authority=self.a_authority if peer_id == "oracle-a" else self.b_authority,
             clock=clock,
         )
 
@@ -87,6 +108,7 @@ class FederationRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "oracle-b.sqlite3"
             persistent_store = OracleAssertionStore(path)
+            persistent_authority = self.authority_for(persistent_store, "oracle-b", "oracle-a")
             receiver = FederationNode(
                 persistent_store, peer_id="oracle-b", key_id="key-b",
                 private_key=self.b_key, owned_namespaces=[NAMESPACE],
@@ -96,6 +118,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "namespaces": [NAMESPACE],
                     "revoke_namespaces": [NAMESPACE],
                 }},
+                authority=persistent_authority,
             )
             self.a_store.add_assertion(envelope("durable-replay"))
             challenge = self.a.create_challenge("oracle-b")
@@ -106,6 +129,7 @@ class FederationRuntimeTests(unittest.TestCase):
             persistent_store.close()
 
             reopened_store = OracleAssertionStore(path)
+            reopened_authority = self.authority_for(reopened_store, "oracle-b", "oracle-a")
             reopened = FederationNode(
                 reopened_store, peer_id="oracle-b", key_id="key-b",
                 private_key=self.b_key, owned_namespaces=[NAMESPACE],
@@ -115,6 +139,7 @@ class FederationRuntimeTests(unittest.TestCase):
                     "namespaces": [NAMESPACE],
                     "revoke_namespaces": [NAMESPACE],
                 }},
+                authority=reopened_authority,
             )
             try:
                 with self.assertRaises(FederationError):
@@ -168,6 +193,7 @@ class FederationRuntimeTests(unittest.TestCase):
             self.assertEqual(row["revoked"], 0)
             store.close()
             reopened_store = OracleAssertionStore(path)
+            reopened_authority = self.authority_for(reopened_store, "oracle-b", "oracle-a")
             reopened = FederationNode(
                 reopened_store, peer_id="oracle-b", key_id="key-b", private_key=self.b_key,
                 owned_namespaces=[NAMESPACE],
@@ -185,6 +211,7 @@ class FederationRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "oracle.sqlite3"
             store = OracleAssertionStore(path)
+            authority = self.authority_for(store, "oracle-b", "oracle-a")
             config = {"oracle-a": {
                 "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
                 "namespaces": [NAMESPACE], "revoke_namespaces": [],
@@ -202,7 +229,7 @@ class FederationRuntimeTests(unittest.TestCase):
                 trusted_peers={"oracle-a": {
                     "key_id": "key-a", "public_key": public_key_b64(self.a_key.public_key()),
                     "namespaces": [NAMESPACE], "revoke_namespaces": [],
-                }},
+                }}, authority=reopened_authority,
             )
             try:
                 self.assertTrue(reopened.trusted_peers["oracle-a"]["revoked"])
