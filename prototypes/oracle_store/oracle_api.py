@@ -141,7 +141,7 @@ def create_app(
                 return respond("400 Bad Request", {"error": "limit_out_of_range", "max_page_size": max_page_size})
             if path != "/v1/srr/object" and kind != "iri":
                 return respond("400 Bad Request", {"error": "subject_and_predicate_require_iri"})
-            if not authorize(principal, "relationship.read", namespace):
+            if not effective_authorize(principal, "assertion.read", namespace):
                 return respond("404 Not Found", {"error": "not_found"})
             field = path.rsplit("/", 1)[-1]
             try:
