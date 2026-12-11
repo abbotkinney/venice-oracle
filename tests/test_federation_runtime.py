@@ -1,0 +1,64 @@
+import tempfile
+import unittest
+from pathlib import Path
+from venice_oracle import FederationError, Identity, OracleStore
+
+class FederationRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.a_id, self.b_id = Identity.generate("peer:a"), Identity.generate("peer:b")
+        self.a = OracleStore(Path(self.tmp.name) / "a.sqlite")
+        self.b = OracleStore(Path(self.tmp.name) / "b.sqlite")
+        self.a.register_peer("peer:b", self.b_id.public_key_b64())
+        self.b.register_peer("peer:a", self.a_id.public_key_b64())
+        self.a.approve_peer("peer:b"); self.b.approve_peer("peer:a")
+        self.a.create_federation("fed:venice", "Venice federation")
+        self.b.create_federation("fed:venice", "Venice federation")
+        self.a.set_membership("fed:venice", "peer:b")
+        self.b.set_membership("fed:venice", "peer:a")
+        self.a.grant_authority("a-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
+        self.b.grant_authority("b-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
+        self.a.grant_authority("a-import-b", "peer:b", "federation.import", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
+        self.b.grant_authority("b-import-a", "peer:a", "federation.import", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
+
+    def tearDown(self):
+        self.a.close(); self.b.close(); self.tmp.cleanup()
+
+    def test_persistence_and_reverse_relationship_index(self):
+        aid = self.a.append_assertion(principal_id="peer:a", namespace="venice:public", graph_id="g",
+            subject="peer:a", predicate="peer:provides", object_term={"kind":"iri","value":"service:voice"},
+            provenance={"source":"owner-record","evidence":"test"})
+        self.assertEqual(self.a.reverse_lookup("venice:public", {"kind":"iri","value":"service:voice"})[0]["assertion_id"], aid)
+        self.a.close(); self.a = OracleStore(Path(self.tmp.name) / "a.sqlite")
+        self.assertEqual(len(self.a.list_assertions("venice:public")), 1)
+
+    def test_two_node_signed_replication_and_idempotent_replay(self):
+        self.a.append_assertion(principal_id="peer:a", namespace="venice:public", graph_id="g",
+            subject="peer:a", predicate="peer:knows", object_term={"kind":"iri","value":"peer:b"},
+            provenance={"source":"owner-record","evidence":"test"})
+        bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public")
+        self.assertEqual(self.b.import_bundle(bundle, signature), 1)
+        self.assertEqual(self.b.import_bundle(bundle, signature), 0)
+        self.assertEqual(len(self.b.reverse_lookup("venice:public", {"kind":"iri","value":"peer:b"})), 1)
+
+    def test_tampered_bundle_fails_signature(self):
+        bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public")
+        bundle["namespace"] = "venice:private"
+        with self.assertRaises(FederationError): self.b.import_bundle(bundle, signature)
+
+    def test_revoked_peer_cannot_import(self):
+        bundle, signature = self.b.export_bundle(self.b_id, "peer:a", "venice:public")
+        self.a.revoke_peer("peer:b", "test")
+        with self.assertRaises(FederationError): self.a.import_bundle(bundle, signature)
+
+    def test_revoked_and_wrong_namespace_grants_deny(self):
+        self.a.revoke_authority("a-import-b", "owner:a", "test")
+        with self.assertRaises(FederationError): self.a.export_bundle(self.a_id, "peer:b", "venice:public")
+        self.assertFalse(self.a.authorize("peer:b", "federation.import", "venice:private"))
+
+    def test_peer_key_change_requires_explicit_rotation(self):
+        with self.assertRaises(FederationError):
+            self.a.register_peer("peer:b", Identity.generate("peer:b").public_key_b64())
+
+if __name__ == "__main__":
+    unittest.main()
