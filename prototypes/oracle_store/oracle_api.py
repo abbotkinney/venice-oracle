@@ -9,7 +9,10 @@ import json
 from typing import Any, Callable, Mapping
 from urllib.parse import parse_qs, unquote
 
-from store import OracleAssertionStore
+try:
+    from .store import OracleAssertionStore
+except ImportError:  # direct execution from prototypes/oracle_store
+    from store import OracleAssertionStore
 
 PrincipalResolver = Callable[[Mapping[str, Any]], str | None]
 Authorizer = Callable[[str, str, str], bool]
