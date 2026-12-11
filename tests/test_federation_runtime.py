@@ -70,6 +70,11 @@ class FederationRuntimeTests(unittest.TestCase):
 
     def test_revoked_and_wrong_namespace_grants_deny(self):
         self.a.revoke_authority("a-export", "owner:a", "test")
+        import json
+        grant_row = self.a.db.execute("SELECT grant_json FROM authority_grants WHERE grant_id='a-export'").fetchone()
+        grant_record = json.loads(grant_row["grant_json"])
+        self.assertEqual(grant_record["status"], "revoked")
+        self.assertTrue(grant_record["revocation_ref"])
         with self.assertRaises(FederationError): self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
         self.assertFalse(self.a.authorize("peer:b", "federation.import", "venice:private"))
 
