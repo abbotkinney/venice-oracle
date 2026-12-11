@@ -730,6 +730,39 @@ class FederationNode:
             principal_id=principal_id or self.peer_id,
         )
 
+    def _require_lifecycle_authority(self, assertion_id: str, namespace: str,
+                                     history: list[Mapping[str, Any]]) -> None:
+        for lifecycle in history:
+            status = lifecycle.get("status")
+            if status not in TERMINAL_STATUSES:
+                continue
+            if status != "revoked":
+                raise FederationError("lifecycle status has no federated governance event contract")
+            actor = lifecycle.get("actor_ref")
+            reason = lifecycle.get("reason")
+            rows = self.store.db.execute(
+                "SELECT event_json FROM governance_events WHERE event_type='assertion.revoked' AND subject_id=?",
+                (assertion_id,),
+            ).fetchall()
+            authorized = False
+            for row in rows:
+                try:
+                    event = json.loads(row["event_json"])
+                except (ValueError, TypeError):
+                    continue
+                if (
+                    event.get("event_type") == "assertion.revoked"
+                    and event.get("subject", {}).get("id") == assertion_id
+                    and event.get("actor", {}).get("principal") == actor
+                    and event.get("authority", {}).get("scope") == "namespace:" + namespace
+                    and event.get("authority", {}).get("grant_id")
+                    and event.get("outcome", {}).get("details") == reason
+                ):
+                    authorized = True
+                    break
+            if not authorized:
+                raise FederationError("terminal lifecycle event lacks a matching persisted authority receipt")
+
     def _make_bundle(self, remote_peer_id: str, nonce: str) -> dict[str, Any]:
         records = []
         export_grants = {}
