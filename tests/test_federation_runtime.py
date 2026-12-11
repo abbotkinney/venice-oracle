@@ -108,12 +108,17 @@ class FederationRuntimeTests(unittest.TestCase):
         schema_path = Path(__file__).resolve().parents[1] / "schemas" / "governance-event.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         self.a.create_federation("fed:extra", "Extra")
-        row = self.a.db.execute("SELECT payload_json FROM lifecycle_events ORDER BY seq DESC LIMIT 1").fetchone()
-        event = json.loads(row["payload_json"])
-        validate(event, schema)
-        self.assertEqual(event["event_type"], "federation.created")
-        self.assertIsNone(event["decision_ref"])
-        self.assertEqual(event["deployment"]["status"], "not_deployed")
+        rows = self.a.db.execute("SELECT payload_json FROM lifecycle_events ORDER BY seq").fetchall()
+        events = [json.loads(row["payload_json"]) for row in rows]
+        for event in events:
+            validate(event, schema)
+        self.assertIn("federation.created", [event["event_type"] for event in events])
+        self.assertTrue(all(event["decision_ref"] is None for event in events))
+        self.assertTrue(all(event["deployment"]["status"] == "not_deployed" for event in events))
+        grant_schema = json.loads((Path(__file__).resolve().parents[1] / "schemas" / "authority-grant.schema.json").read_text(encoding="utf-8"))
+        grant_rows = self.a.db.execute("SELECT grant_json FROM authority_grants").fetchall()
+        for row in grant_rows:
+            validate(json.loads(row["grant_json"]), grant_schema)
 
     def test_loopback_status_api_is_read_only(self):
         import json
