@@ -89,7 +89,7 @@ The Oracle runtime currently exchanges signed JSON bundles over the transport-ne
 
 ## Not production-ready
 
-This is an implementation foundation, not a production federation deployment. Production key custody/HSM, independent interoperability testing, automated key rotation, signed revocation/tombstone exchange, durable cursor pagination, conflict adjudication workflow, rate limiting, continuous sync scheduling, consensus, backup/restore drills, and production TLS operations remain follow-up gates. No live peer sync or production deployment is claimed.
+This is an implementation foundation, not a production federation deployment. Production key custody/HSM, independent interoperability testing, automated key rotation, signed peer-identity and authority-grant revocation/tombstone propagation across multiple peers, durable cursor pagination, conflict adjudication workflow, rate limiting, continuous sync scheduling, consensus, backup/restore drills, and production TLS operations remain follow-up gates. No live peer sync or production deployment is claimed.
 
 Project repositories remain authoritative for their own code; protocol repositories remain authoritative for their wire specifications. Oracle coordinates cross-project records without becoming a required runtime dependency for local Venice network services.
 
