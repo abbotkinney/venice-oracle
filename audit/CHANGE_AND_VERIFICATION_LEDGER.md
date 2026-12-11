@@ -189,3 +189,12 @@ Use this ledger for consequential governance changes and verification milestones
 - **Tested commit:** `610708372cc34a5b800ba63183d9a2665ba28c9b`.
 - **Actions run:** `48815602748`, retry attempt 2, failed before steps were allocated. Jobs `150090579840` and `150090580126` have no steps and no log URLs; fetching job `150090580126` returns 404 BlobNotFound.
 - **Conclusion:** No Python or governance-file tests executed. This remains an Actions runner/platform allocation failure, not a source-test result. PR #10 remains draft, unmerged, and requires an actual passing run plus independent review.
+
+
+## 2026-12-11 — Hosted-runner allocation discriminator
+
+- **Probe added:** The Oracle workflow now includes a separate minimal `ubuntu-latest` job named `hosted-runner-allocation-probe` with no checkout, secrets, dependencies, or repository code; its only step prints `runner-assigned`.
+- **Run:** `48815999369` on head `d24821c48747402d7ee3e6958f88a72d1fa4fd24`.
+- **Result:** All three jobs (`hosted-runner-allocation-probe`, `python-prototypes`, and `governance-files`) failed before any steps were allocated. Every job has `steps: null` and `logs_url: null`; the probe job log request returns 404 BlobNotFound.
+- **Interpretation:** This rules out the Oracle Python commands as the immediate cause of these failed runs. The minimal standard hosted-runner probe cannot start either. The remaining discriminator is the run-page startup annotation, which is not exposed by the connected job/log interface. Check that annotation for billing/spending-limit, repository Actions policy, or workflow authorization wording before changing source code.
+- **Status:** No tests ran. Do not merge PR #10 until the runner issue is resolved, the full test workflow executes successfully, and independent review is recorded.
