@@ -47,6 +47,16 @@ class OracleAssertionStoreTests(unittest.TestCase):
         self.store.add_assertion(envelope())
         self.store.add_assertion(envelope("urn:venice:assertion:b",obj="urn:venice:node:c"))
         self.assertEqual(len(self.store.forward_lookup(term("urn:venice:node:a"),predicate=term("urn:venice:rel:connectsTo"))),2)
+    def test_status_filter_is_applied_before_limit(self):
+        for aid in ("urn:venice:assertion:a","urn:venice:assertion:b","urn:venice:assertion:c"):
+            self.store.add_assertion(envelope(aid=aid))
+        self.store.append_lifecycle_event("urn:venice:assertion:a","revoked",reason="stale")
+        self.store.append_lifecycle_event("urn:venice:assertion:b","expired",reason="stale")
+        active=self.store.find(object=term("urn:venice:node:b"),include_statuses=("recorded",),limit=1)
+        self.assertEqual([row["assertion_id"] for row in active],["urn:venice:assertion:c"])
+        self.assertEqual(self.store.find(object=term("urn:venice:node:b"),include_statuses=(),limit=1),[])
+        with self.assertRaises(AssertionError):
+            self.store.find(object=term("urn:venice:node:b"),include_statuses=("active",),limit=1)
     def test_append_only_lifecycle(self):
         self.store.add_assertion(envelope())
         self.store.append_lifecycle_event("urn:venice:assertion:a","disputed",reason="conflicting observation")
