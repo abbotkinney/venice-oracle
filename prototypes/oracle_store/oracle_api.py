@@ -65,7 +65,60 @@ def create_app(
             try:
                 record = store.get_assertion(assertion_id)
             except KeyError:
+                if path in ("/v1/srr/subject", "/v1/srr/object", "/v1/srr/predicate"):
+            namespace = (query.get("namespace_id") or [""])[0]
+            value = (query.get("value") or [""])[0]
+            kind = (query.get("kind") or ["iri"])[0]
+            datatype = (query.get("datatype") or [None])[0]
+            language = (query.get("language") or [None])[0]
+            graph = (query.get("graph_id") or [None])[0]
+            raw_limit = (query.get("limit") or ["50"])[0]
+            if not namespace or not value:
+                return respond("400 Bad Request", {"error": "namespace_id_and_value_required"})
+            try:
+                limit = int(raw_limit)
+                term = {"term_type": kind, "value": value}
+                if kind == "literal":
+                    if datatype is not None: term["datatype"] = datatype
+                    if language is not None: term["language"] = language
+                if kind not in ("iri", "literal") or (kind == "iri" and (datatype is not None or language is not None)):
+                    raise ValueError("invalid typed term")
+            except ValueError:
+                return respond("400 Bad Request", {"error": "invalid_term_or_limit"})
+            if not 1 <= limit <= max_page_size:
+                return respond("400 Bad Request", {"error": "limit_out_of_range", "max_page_size": max_page_size})
+            if path != "/v1/srr/object" and kind != "iri":
+                return respond("400 Bad Request", {"error": "subject_and_predicate_require_iri"})
+            if not authorize(principal, "relationship.read", namespace):
                 return respond("404 Not Found", {"error": "not_found"})
+            field = path.rsplit("/", 1)[-1]
+            try:
+                rows = store.find(**{field: term}, namespace_id=namespace, graph_id=graph,
+                                  include_statuses=("recorded",), limit=limit)
+            except ValueError:
+                return respond("400 Bad Request", {"error": "invalid_query"})
+            def kernel_term(item):
+                if item["term_type"] == "iri": return {"Iri": item["value"]}
+                return {"Literal": {"value": item["value"], "datatype": item.get("datatype"), "language": item.get("language")}}
+            items = [{
+                "assertion_id": row["assertion_id"],
+                "namespace_id": row["graph"]["namespace_id"],
+                "graph_id": row["graph"]["graph_id"],
+                "subject": kernel_term(row["triple"]["subject"]),
+                "predicate": kernel_term(row["triple"]["predicate"]),
+                "object": kernel_term(row["triple"]["object"]),
+                "provenance": {
+                    "asserted_by": row["reporter"]["principal_id"],
+                    "asserted_at": row["validity"]["asserted_at"],
+                    "source_ref": row["reporter"].get("source_ref", ""),
+                    "schema_version": row["semantics"]["schema_version"],
+                    "evidence": row.get("evidence", []),
+                },
+                "lifecycle": row["current_status"],
+            } for row in rows]
+            return respond("200 OK", {"assertions": items, "count": len(items), "limit": limit})
+
+        return respond("404 Not Found", {"error": "not_found"})
             namespace = record["graph"]["namespace_id"]
             if not authorize(principal, "assertion.read", namespace):
                 return respond("404 Not Found", {"error": "not_found"})
