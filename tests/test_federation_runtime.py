@@ -43,7 +43,7 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(len(self.a.list_assertions("venice:public")), 1)
 
     def test_two_node_signed_replication_and_idempotent_replay(self):
-        self.a.append_assertion(principal_id="peer:a", namespace="venice:public", graph_id="g",
+        self.a.append_assertion(identity=self.a_id, principal_id="peer:a", namespace="venice:public", graph_id="g",
             subject="peer:a", predicate="peer:knows", object_term={"kind":"iri","value":"peer:b"},
             provenance={"source":"owner-record","evidence":"test"})
         bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
