@@ -217,6 +217,10 @@ class FederationRuntimeTests(unittest.TestCase):
         from prototypes.federation.runtime import FederationHTTPClient
         with self.assertRaises(FederationError):
             FederationHTTPClient(self.a, "http://federation.example.net")
+        with self.assertRaises(FederationError):
+            FederationHTTPClient(self.a, "https://user:secret@federation.example.net")
+        with self.assertRaises(FederationError):
+            FederationHTTPClient(self.a, "https://federation.example.net?token=secret")
 
     def test_protocol_version_is_explicit(self):
         self.assertEqual(PROTOCOL_VERSION, "oracle-federation/0.1")
