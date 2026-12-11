@@ -175,7 +175,7 @@ class OracleStore:
         for member in (identity.peer_id, target_peer):
             row=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,member)).fetchone()
             if not row or row["status"] != "active": raise FederationError("both peers must be active members of the federation")
-        if not self.authorize(target_peer,"federation.import",namespace): raise FederationError("target peer has no namespace import grant")
+        if not self.authorize(identity.peer_id,"federation.export",namespace): raise FederationError("local peer has no namespace export grant")
         if after_seq<0 or not 1<=limit<=500: raise FederationError("invalid sync cursor or batch limit")
         rows=self.db.execute("SELECT * FROM assertions WHERE namespace=? AND seq>? ORDER BY seq LIMIT ?",(namespace,after_seq,limit)).fetchall()
         bundle={"schema_version":"oracle-federation-bundle/0.1","sender_peer":identity.peer_id,"target_peer":target_peer,"federation_id":federation_id,"namespace":namespace,"items":[self._row(x) for x in rows],"created_at":utc_now()}
