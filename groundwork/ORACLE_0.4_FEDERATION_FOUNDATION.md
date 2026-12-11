@@ -99,8 +99,8 @@ application-data carriage contract. The adapter is therefore specified but
 not implemented; no CHIRP kind is overloaded to mean assertion bundle.
 
 The federation runtime is transport-neutral and currently exchanges signed
-JSON bundles. The local operator dashboard is implemented as a separate
-loopback-only, read-only service (`python -m prototypes.federation.status`); it
+JSON bundles. The operator index is available as a static page with a committed project-status JSON snapshot; when a local database exists, the same page can also use a separate
+loopback-only, read-only runtime service (`python -m prototypes.federation.status`); it
 reports persistent peer pins, pairwise agreements, memberships, grants, sync
 freshness, conflicts, and governance events without exposing public keys or
 mutation routes. The next transport adapter can frame the same canonical bundle
