@@ -652,6 +652,9 @@ class FederationNode:
             grant_id = self.authority.require(self.peer_id, "assertion.append", "namespace", namespace)
         except AuthorityError as exc:
             raise FederationError(str(exc)) from exc
+        authority_ref = record.get("authority", {}).get("authority_ref")
+        if not authority_ref or authority_ref == "urn:venice:authority:unverified":
+            record["authority"]["authority_ref"] = grant_id
         integrity = record["integrity"]
         if integrity.get("origin_peer") or integrity.get("signature"):
             raise FederationError("new local assertions must not arrive with a pre-populated origin identity or signature")
