@@ -116,6 +116,29 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(result["sent_to_remote"]["lifecycle_applied"], 1)
         self.assertEqual(self.b_store.current_status("assertion-a"), "revoked")
 
+    def test_remote_revocation_without_explicit_grant_is_ignored(self):
+        self.a_store.add_assertion(envelope("revocation-scope"))
+        self.a_store.append_lifecycle_event(
+            "revocation-scope", "revoked", actor_ref="urn:venice:authority:a", reason="withdrawn",
+        )
+        restricted = self.node(
+            "oracle-b", "key-b", self.b_key, self.b_store,
+            "oracle-a", "key-a", self.a_key,
+            namespaces=(NAMESPACE,), revoke_namespaces=(),
+        )
+        challenge = self.a.create_challenge("oracle-b")
+        ack = restricted.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        result = restricted.receive_bundle(self.a._make_bundle("oracle-b", challenge["nonce"]))
+        self.assertEqual(result["lifecycle_ignored"], 1)
+        self.assertEqual(self.b_store.current_status("revocation-scope"), "recorded")
+
+    def test_replayed_challenge_is_rejected(self):
+        challenge = self.a.create_challenge("oracle-b")
+        self.b.accept_challenge(challenge)
+        with self.assertRaises(FederationError):
+            self.b.accept_challenge(challenge)
+
     def test_content_conflict_is_preserved_and_reported(self):
         self.a_store.add_assertion(envelope("same-id", "urn:venice:resource:alpha"))
         self.b_store.add_assertion(envelope("same-id", "urn:venice:resource:beta"))
