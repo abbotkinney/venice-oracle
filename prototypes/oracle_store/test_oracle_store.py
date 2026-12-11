@@ -67,6 +67,24 @@ class OracleAssertionStoreTests(unittest.TestCase):
         self.assertEqual(len(result["edges"]),2)
         limited=self.store.walk(term("urn:venice:node:a"),direction="out",max_depth=5,max_results=1)
         self.assertTrue(limited["truncated"])
+    def test_sqlite_enforces_append_only_assertions_and_events(self):
+        import sqlite3
+        self.store.add_assertion(envelope())
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.db.execute("UPDATE assertion_records SET graph_id='changed' WHERE assertion_id='urn:venice:assertion:a'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.db.execute("DELETE FROM assertion_records WHERE assertion_id='urn:venice:assertion:a'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.db.execute("UPDATE lifecycle_events SET status='revoked' WHERE assertion_id='urn:venice:assertion:a'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.db.execute("DELETE FROM lifecycle_events WHERE assertion_id='urn:venice:assertion:a'")
+
+    def test_terminal_lifecycle_state_cannot_be_reopened(self):
+        self.store.add_assertion(envelope())
+        self.store.append_lifecycle_event("urn:venice:assertion:a","revoked",reason="owner revoked")
+        with self.assertRaises(AssertionError):
+            self.store.append_lifecycle_event("urn:venice:assertion:a","recorded",reason="attempted reactivation")
+
     def test_file_persistence(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/"oracle.sqlite3"; db=OracleAssertionStore(path); db.add_assertion(envelope()); db.close()
