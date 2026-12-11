@@ -57,9 +57,9 @@ not protect availability against denial-of-service traffic.
 
 For local operator visibility, run the separate read-only dashboard service:
 
-\`\`\`sh
+```sh
 python -m prototypes.federation.status --db ./venice-oracle.sqlite --port 8766
-\`\`\`
+```
 
 Open http://127.0.0.1:8766/. It binds only to loopback and opens the database
 read-only; it has no enrollment, authority, or mutation endpoints.
@@ -74,9 +74,10 @@ read-only; it has no enrollment, authority, or mutation endpoints.
 - Local peer identity and each bilateral peer agreement/membership are pinned in SQLite. A changed local or remote key/scope fails closed; key rotation requires a separately reviewed workflow.
 - A remote peer's identity does not grant execution, resource access, policy
   authority, radio transmit, or Phonecian Supervisor leases.
-- Imported assertions remain claims with their original provenance. The
-  federation signature authenticates the transfer peer, not the truth of the
-  assertion or its reporter.
+- Imported assertions remain claims with their original provenance. The bundle
+  signature authenticates the transfer peer; the separate origin-node
+  signature preserves the original Oracle node attribution across relays.
+  Neither signature proves the truth of the assertion or the reporter's authority.
 - Identical assertion ID + identical content digest is idempotent.
 - Same assertion ID + different digest is recorded as a conflict; local data
   is not overwritten. Resolution is explicit/manual, not last-write-wins.
