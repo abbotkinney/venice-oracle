@@ -55,7 +55,8 @@
         "federation.created",
         "federation.membership_changed",
         "assertion.appended",
-        "assertion.replicated"
+        "assertion.replicated",
+        "federation.bundle.exported"
       ]
     },
     "occurred_at": {
