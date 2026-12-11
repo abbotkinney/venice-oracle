@@ -171,6 +171,8 @@ class FederationNode:
         return _sign(self.private_key, body)
 
     def _trusted_descriptor(self, descriptor: Mapping[str, Any]) -> tuple[str, dict[str, Any], Ed25519PublicKey]:
+        if not isinstance(descriptor, Mapping):
+            raise FederationError("peer descriptor must be an object")
         peer_id = descriptor.get("peer_id")
         if not isinstance(peer_id, str) or not peer_id:
             raise FederationError("peer descriptor requires a peer_id")
@@ -186,8 +188,11 @@ class FederationNode:
         created_at = descriptor.get("created_at")
         if not isinstance(created_at, int) or abs(int(self.clock()) - created_at) > self.max_clock_skew:
             raise FederationError("stale peer descriptor")
+        namespaces = descriptor.get("namespaces")
+        if not isinstance(namespaces, list) or len(namespaces) > 256 or any(not isinstance(x, str) or not x for x in namespaces):
+            raise FederationError("invalid peer namespace descriptor")
         versions = descriptor.get("protocol_versions", [])
-        if PROTOCOL_VERSION not in versions:
+        if not isinstance(versions, list) or PROTOCOL_VERSION not in versions:
             raise FederationError("no mutually supported federation protocol version")
         return peer_id, config, key
 
@@ -209,6 +214,8 @@ class FederationNode:
         })
 
     def accept_challenge(self, challenge: Mapping[str, Any]) -> dict[str, Any]:
+        if not isinstance(challenge, Mapping):
+            raise FederationError("challenge must be an object")
         if challenge.get("message_type") != "challenge" or challenge.get("protocol_version") != PROTOCOL_VERSION:
             raise FederationError("unsupported challenge")
         if challenge.get("receiver_id") != self.peer_id:
@@ -240,8 +247,10 @@ class FederationNode:
 
     def verify_challenge_ack(self, remote_peer_id: str, challenge: Mapping[str, Any],
                              acknowledgement: Mapping[str, Any]) -> None:
-        if acknowledgement.get("message_type") != "challenge_ack":
+        if not isinstance(acknowledgement, Mapping) or acknowledgement.get("message_type") != "challenge_ack":
             raise FederationError("invalid challenge acknowledgement")
+        if acknowledgement.get("protocol_version") != PROTOCOL_VERSION:
+            raise FederationError("incompatible challenge acknowledgement version")
         if acknowledgement.get("sender_id") != remote_peer_id or acknowledgement.get("receiver_id") != self.peer_id:
             raise FederationError("challenge acknowledgement peer binding mismatch")
         if acknowledgement.get("nonce") != challenge.get("nonce"):
@@ -282,6 +291,8 @@ class FederationNode:
         })
 
     def receive_bundle(self, bundle: Mapping[str, Any]) -> dict[str, Any]:
+        if not isinstance(bundle, Mapping):
+            raise FederationError("bundle must be an object")
         if bundle.get("message_type") != "assertion_bundle" or bundle.get("protocol_version") != PROTOCOL_VERSION:
             raise FederationError("unsupported assertion bundle")
         if bundle.get("receiver_id") != self.peer_id:
@@ -321,13 +332,16 @@ class FederationNode:
             if not isinstance(assertion_id, str) or assertion_id in seen_ids:
                 raise FederationError("duplicate or invalid assertion ID in bundle")
             seen_ids.add(assertion_id)
-            namespace = envelope.get("graph", {}).get("namespace_id")
-            if namespace not in allowed:
+            validated = OracleAssertionStore.validate(envelope)
+            namespace = validated["graph"]["namespace_id"]
+            if not isinstance(namespace, str) or not namespace or namespace not in allowed:
                 raise FederationError("peer is not authorized to publish this namespace")
             incoming_status = item.get("current_status")
             if incoming_status not in STATUSES:
                 raise FederationError("invalid lifecycle status")
-            validated = OracleAssertionStore.validate(envelope)
+            history = item.get("lifecycle_history", [])
+            if not isinstance(history, list) or len(history) > 1000 or any(not isinstance(event, dict) for event in history):
+                raise FederationError("invalid lifecycle history")
             incoming_digest = envelope.get("integrity", {}).get("content_digest")
             if incoming_digest != validated["integrity"]["content_digest"]:
                 raise FederationError("assertion content digest mismatch")
@@ -507,6 +521,13 @@ class FederationHTTPApp:
         if path == "/healthz" and method == "GET":
             return respond("200 OK", {"status": "ok", "service": "venice-oracle-federation", "protocol": PROTOCOL_VERSION})
         if path == "/v1/federation/descriptor" and method == "GET":
+            remote = environ.get("REMOTE_ADDR", "")
+            try:
+                loopback = ipaddress.ip_address(remote).is_loopback
+            except ValueError:
+                loopback = False
+            if environ.get("wsgi.url_scheme") != "https" and not loopback:
+                return respond("400 Bad Request", {"error": "https_required"})
             return respond("200 OK", {"descriptor": self.node.descriptor()})
         if path not in ("/v1/federation/challenge", "/v1/federation/sync"):
             return respond("404 Not Found", {"error": "not_found"})
@@ -519,6 +540,8 @@ class FederationHTTPApp:
             loopback = False
         if environ.get("wsgi.url_scheme") != "https" and not loopback:
             return respond("400 Bad Request", {"error": "https_required"})
+        if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
+            return respond("415 Unsupported Media Type", {"error": "application_json_required"})
         try:
             length = int(environ.get("CONTENT_LENGTH") or "0")
             if length <= 0 or length > self.max_body_bytes:
