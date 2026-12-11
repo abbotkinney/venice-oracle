@@ -74,8 +74,13 @@ class OracleAuthorityRegistry:
           BEFORE DELETE ON authority_grants BEGIN SELECT RAISE(ABORT,'authority grants are retained as historical records'); END;
         CREATE TRIGGER IF NOT EXISTS trg_authority_grants_immutable_scope
           BEFORE UPDATE ON authority_grants
-          WHEN OLD.grant_json IS NOT NULL AND NEW.grant_json IS NOT NULL
-            AND json_remove(NEW.grant_json,'$.status','$.revocation_ref') != json_remove(OLD.grant_json,'$.status','$.revocation_ref')
+          WHEN NEW.grant_id != OLD.grant_id OR NEW.principal_id != OLD.principal_id
+            OR NEW.action != OLD.action OR NEW.resource_type != OLD.resource_type
+            OR NEW.resource_id != OLD.resource_id OR NEW.issuer_id != OLD.issuer_id
+            OR NEW.not_before != OLD.not_before OR NEW.expires_at != OLD.expires_at
+            OR NEW.created_at != OLD.created_at
+            OR (OLD.grant_json IS NOT NULL AND NEW.grant_json IS NOT NULL
+              AND json_remove(NEW.grant_json,'$.status','$.revocation_ref') != json_remove(OLD.grant_json,'$.status','$.revocation_ref'))
           BEGIN SELECT RAISE(ABORT,'authority grant scope and issuer are immutable'); END;
         CREATE TRIGGER IF NOT EXISTS trg_authority_grants_no_reactivation
           BEFORE UPDATE ON authority_grants
