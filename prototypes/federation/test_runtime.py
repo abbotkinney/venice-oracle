@@ -194,13 +194,11 @@ class FederationRuntimeTests(unittest.TestCase):
 
     def test_stale_or_unpinned_identity_is_rejected(self):
         wrong = Ed25519PrivateKey.generate()
-        receiver = self.node(
-            "oracle-b", "key-b", self.b_key, self.b_store,
-            "oracle-a", "key-a", wrong,
-        )
-        challenge = self.a.create_challenge("oracle-b")
         with self.assertRaises(FederationError):
-            receiver.accept_challenge(challenge)
+            self.node(
+                "oracle-b", "key-b", self.b_key, self.b_store,
+                "oracle-a", "key-a", wrong,
+            )
 
     def test_stale_descriptor_is_rejected(self):
         stale = self.a.descriptor()
