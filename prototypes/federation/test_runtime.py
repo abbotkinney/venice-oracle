@@ -120,6 +120,21 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertTrue(replicated["integrity"]["signature"])
         self.assertEqual(self.a_authority.recent_events(1)[0]["event_type"], "federation.bundle.imported")
 
+    def test_node_srr_adapter_enforces_grants_and_signs_origin_identity(self):
+        adapter = self.a.srr_adapter()
+        assertion = SrrAssertion(
+            assertion_id="srr-origin-signed", namespace_id=NAMESPACE, graph_id="urn:graph:test",
+            subject=SrrTerm("iri", "urn:node:a"), predicate=SrrTerm("iri", "urn:rel:peer"),
+            object=SrrTerm("iri", "urn:node:b"), asserted_by="oracle-a",
+            asserted_at=1796860800, source_ref="test://kernel-srr",
+        )
+        saved = adapter.add(assertion)
+        self.assertEqual(saved["integrity"]["origin_peer"], "oracle-a")
+        self.assertTrue(saved["integrity"]["signature"])
+        self.assertNotEqual(saved["authority"]["authority_ref"], "urn:venice:authority:unverified")
+        found = adapter.by_object(SrrTerm("iri", "urn:node:b"), namespace_id=NAMESPACE)
+        self.assertTrue(any(item["assertion_id"] == "srr-origin-signed" for item in found))
+
     def test_unsigned_local_assertion_cannot_be_exported(self):
         self.a_store.add_assertion(envelope("legacy-unsigned"))
         challenge = self.a.create_challenge("oracle-b")
