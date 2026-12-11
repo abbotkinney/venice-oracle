@@ -97,6 +97,12 @@ def status_snapshot(db_path: str | Path, *, now: int | None = None) -> dict:
                     item["revocation_ref"] = grant.get("revocation_ref")
                 except (ValueError, TypeError):
                     item.pop("grant_json", None)
+                if item["status"] == "active":
+                    try:
+                        if datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")).timestamp() <= instant:
+                            item["status"] = "expired (effective)"
+                    except (ValueError, TypeError, AttributeError):
+                        item["status"] = "invalid validity"
                 grants.append(item)
 
         events = []
