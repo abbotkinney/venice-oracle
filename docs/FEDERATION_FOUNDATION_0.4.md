@@ -35,6 +35,13 @@ The static read-only dashboard is in dashboard/index.html. It is a view, not a s
 
 Install requirements.txt and run python -m unittest discover -s tests -v.
 
+Run the local read-only status page with:
+
+    python -m pip install -r requirements.txt
+    python -m venice_oracle.server --db ./venice-oracle.sqlite --local-peer-id peer:local
+
+Then open http://127.0.0.1:8765/. The service binds only to loopback and exposes GET-only status and health routes. It is not a remote management API.
+
 ## Remaining release gates
 
 - Validate runtime grants/events against the governance JSON Schemas and connect them to the event/decision/receipt contracts.
