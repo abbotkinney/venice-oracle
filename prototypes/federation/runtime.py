@@ -202,7 +202,7 @@ class FederationNode:
         key = _public_key(config["public_key"])
         _verify(key, descriptor)
         created_at = descriptor.get("created_at")
-        if not isinstance(created_at, int) or abs(int(self.clock()) - created_at) > self.max_clock_skew:
+        if type(created_at) is not int or abs(int(self.clock()) - created_at) > self.max_clock_skew:
             raise FederationError("stale peer descriptor")
         namespaces = descriptor.get("namespaces")
         if not isinstance(namespaces, list) or len(namespaces) > 256 or any(not isinstance(x, str) or not x for x in namespaces):
@@ -245,7 +245,7 @@ class FederationNode:
         now = int(self.clock())
         if not isinstance(nonce, str) or not 16 <= len(nonce) <= 128:
             raise FederationError("invalid challenge nonce")
-        if not isinstance(issued, int) or abs(now - issued) > self.max_clock_skew:
+        if type(issued) is not int or abs(now - issued) > self.max_clock_skew:
             raise FederationError("stale challenge")
         try:
             with self.store.db:
@@ -319,14 +319,14 @@ class FederationNode:
         _verify(key, bundle)
         issued = bundle.get("issued_at")
         now = int(self.clock())
-        if not isinstance(issued, int) or abs(now - issued) > self.max_clock_skew:
+        if type(issued) is not int or abs(now - issued) > self.max_clock_skew:
             raise FederationError("stale assertion bundle")
         records = bundle.get("records")
         nonce = bundle.get("nonce")
         if not isinstance(records, list) or len(records) > self.max_batch:
             raise FederationError("invalid or oversized assertion batch")
-        if not isinstance(nonce, str):
-            raise FederationError("bundle nonce is required")
+        if not isinstance(nonce, str) or not 16 <= len(nonce) <= 128:
+            raise FederationError("bundle nonce is required and must be bounded")
         challenge = self.store.db.execute(
             "SELECT consumed,created_at FROM federation_challenges WHERE peer_id=? AND nonce=? AND direction='inbound'",
             (peer_id, nonce),
@@ -353,7 +353,7 @@ class FederationNode:
             if not isinstance(namespace, str) or not namespace or namespace not in allowed:
                 raise FederationError("peer is not authorized to publish this namespace")
             incoming_status = item.get("current_status")
-            if incoming_status not in STATUSES:
+            if not isinstance(incoming_status, str) or incoming_status not in STATUSES:
                 raise FederationError("invalid lifecycle status")
             history = item.get("lifecycle_history", [])
             if not isinstance(history, list) or len(history) > 1000 or any(not isinstance(event, dict) for event in history):
