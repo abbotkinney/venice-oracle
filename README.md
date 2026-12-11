@@ -35,7 +35,8 @@ Venice Oracle is the cross-project governance, institutional-memory, registry, a
 - [Governance Event Schema](schemas/governance-event.schema.json)
 - [Federation Message Schema](schemas/federation-message-0.1.schema.json)
 - [RP13E / CHIRP Adapter Contract](groundwork/RP13E-CHIRP-ORACLE-FEDERATION-ADAPTER-CONTRACT-0.1.md)
-- [Local Oracle Status Dashboard](dashboard/index.html)
+- [Oracle Project Status Index and Local Dashboard](dashboard/index.html)
+- [Static Status Data](dashboard/project-status.json)
 
 Oracle owns canonical assertion envelopes, reverse relationships, peer identity pins, bilateral federation agreements, membership, scoped authority grants, provenance, lifecycle history, and synchronization receipts. RP13E/R-LINK owns CHIRP and transport framing. Kernel/L-Web consumes namespace-scoped read contracts and retains its own resource/execution authority.
 
@@ -68,7 +69,7 @@ Start the local read-only status dashboard:
 python -m prototypes.federation.status --db ./venice-oracle.sqlite --port 8766
 ```
 
-Open **http://127.0.0.1:8766/**. The status service binds only to loopback, opens the database read-only, and exposes no mutation or enrollment routes.
+Open **http://127.0.0.1:8766/**. The status service binds only to loopback, opens the database read-only, and exposes no mutation or enrollment routes. The same page has a committed static project-status fallback in `dashboard/project-status.json`; it can be hosted as a static page when GitHub Pages or another static host is enabled. No public dashboard deployment is configured by this PR.
 
 ## Authority and security boundaries
 
