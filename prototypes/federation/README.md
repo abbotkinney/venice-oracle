@@ -81,8 +81,10 @@ read-only; it has no enrollment, authority, or mutation endpoints.
 - Identical assertion ID + identical content digest is idempotent.
 - Same assertion ID + different digest is recorded as a conflict; local data
   is not overwritten. Resolution is explicit/manual, not last-write-wins.
-- Revocation/supersession is applied only when the peer has explicit
-  `revoke_namespaces` scope. Terminal local states cannot be reopened.
+- Assertion `revoked` state is applied only when the receiver's local namespace
+  configuration and `federation.lifecycle.revoke` grant both allow it. Other
+  terminal lifecycle kinds are not yet federated. Terminal local states cannot
+  be reopened.
 - Peer synchronization freshness is reported separately. A stale/offline peer
   means newer revocations may be unknown; it must not be treated as current.
 - Batches are bounded to 100 records. Oversized batches fail explicitly; this
