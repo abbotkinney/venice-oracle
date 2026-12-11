@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from prototypes.oracle_store.store import OracleAssertionStore
-from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityRegistry
+from store import OracleAssertionStore
+from authority import AuthorityError, OracleAuthorityRegistry
 
 
 class OracleAuthorityRegistryTests(unittest.TestCase):
