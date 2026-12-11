@@ -91,7 +91,7 @@ class SrrAssertion:
                 "object": self.object.to_oracle(),
             },
             "scope": {"environment": "federated", "resource_scope": [], "conditions": [], "audience": []},
-            "reporter": {"principal_id": self.asserted_by, "principal_type": "node"},
+            "reporter": {"principal_id": self.asserted_by, "principal_type": "node", "source_ref": self.source_ref},
             "authority": {"authority_ref": "urn:venice:authority:unverified", "delegation_ref": None},
             "evidence": evidence,
             "validity": {"asserted_at": stamp, "valid_from": stamp, "valid_until": None},
