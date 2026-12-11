@@ -186,13 +186,22 @@ class OracleAssertionStore:
             if term is not None: clauses.append(col+"=?"); params.append(_term_key(term))
         for col,val in (("namespace_id",namespace_id),("graph_id",graph_id)):
             if val is not None: clauses.append(col+"=?"); params.append(val)
+        if include_statuses is not None:
+            allowed=set(include_statuses)
+            if not allowed:
+                return []
+            if not allowed.issubset(STATUSES):
+                raise AssertionError("include_statuses contains an unsupported lifecycle status")
+            placeholders=",".join("?" for _ in allowed)
+            clauses.append(
+                "(SELECT status FROM lifecycle_events WHERE assertion_id=assertion_records.assertion_id "
+                "ORDER BY event_id DESC LIMIT 1) IN ("+placeholders+")"
+            )
+            params.extend(sorted(allowed))
         sql="SELECT assertion_id FROM assertion_records"+((" WHERE "+" AND ".join(clauses)) if clauses else "")
         sql+=" ORDER BY recorded_at,assertion_id LIMIT ?"; params.append(limit)
         rows=self.db.execute(sql,params).fetchall()
-        found=[self.get_assertion(r["assertion_id"]) for r in rows]
-        if include_statuses is not None:
-            allowed=set(include_statuses); found=[x for x in found if x["current_status"] in allowed]
-        return found[:limit]
+        return [self.get_assertion(r["assertion_id"]) for r in rows]
 
     def reverse_lookup(self,target: Mapping[str,Any],*,predicate: Mapping[str,Any]|None=None,
         namespace_id: str|None=None,graph_id: str|None=None,limit: int=100)->list[dict[str,Any]]:
