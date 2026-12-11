@@ -74,9 +74,10 @@ Open **http://127.0.0.1:8766/**. The status service binds only to loopback, open
 
 - Remote peer keys are pinned out-of-band. Unknown, stale, key-mismatched, or revoked peers are rejected.
 - Local peer identity, peer pins, bilateral agreements, memberships, namespace scopes, and revocation state persist in the same SQLite database.
-- Assertion writes, federation export/import, peer revocation, and lifecycle revocation require exact, active, unexpired authority grants. Grants are schema-validated and their grant/revocation events are appended to the governance event ledger.
+- Federated/SRR assertion writes, namespace-scoped reads, federation export/import, peer revocation, and lifecycle revocation require exact, active, unexpired authority grants. Grants are schema-validated, immutable in scope, and their grant/expiry/revocation events are appended to the governance event ledger. Low-level unsigned store inserts remain local-only and cannot be exported.
 - The configured local owner principal is a bootstrap trust boundary tied to local configuration and database access; it is not cryptographic proof of the human operator.
-- Each assertion carries an origin-node signature. The transfer bundle also carries a sender signature. Relays preserve and verify the original node signature; signatures establish node attribution and message integrity, not the truth of a claim.
+- Challenge/response is schema-validated, expires after 60 seconds, and is admission-bounded (1,024 global pending, 8 inbound per peer, 4 outbound per peer).
+- Each federated assertion carries an origin-node signature. The transfer bundle also carries a sender signature. Relays preserve and verify the original node signature; signatures establish node attribution and message integrity, not the truth of a claim.
 - Federation membership and assertions do not issue capabilities, Phonecian leases, radio transmit rights, relay rights, resource access, or execution authority.
 - Imported assertions remain claims. Conflicts are preserved for explicit review; there is no automatic last-write-wins.
 - The status dashboard is local and read-only. It is not a public admin or enrollment surface.
