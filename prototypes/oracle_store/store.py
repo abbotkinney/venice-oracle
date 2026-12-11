@@ -69,6 +69,14 @@ class OracleAssertionStore:
           created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
         CREATE INDEX IF NOT EXISTS idx_lifecycle_assertion ON lifecycle_events(assertion_id,event_id);
+        CREATE TRIGGER IF NOT EXISTS trg_assertions_no_update
+          BEFORE UPDATE ON assertion_records BEGIN SELECT RAISE(ABORT,'assertion records are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_assertions_no_delete
+          BEFORE DELETE ON assertion_records BEGIN SELECT RAISE(ABORT,'assertion records are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_lifecycle_no_update
+          BEFORE UPDATE ON lifecycle_events BEGIN SELECT RAISE(ABORT,'lifecycle events are append-only'); END;
+        CREATE TRIGGER IF NOT EXISTS trg_lifecycle_no_delete
+          BEFORE DELETE ON lifecycle_events BEGIN SELECT RAISE(ABORT,'lifecycle events are append-only'); END;
         """)
 
     @staticmethod
@@ -130,7 +138,9 @@ class OracleAssertionStore:
         actor_ref: str|None=None, reason: str="", evidence_refs: Iterable[str]=()) -> dict[str,Any]:
         """Append lifecycle history; original envelope is never rewritten."""
         if status not in STATUSES: raise AssertionError("unsupported assertion status")
-        self.get_assertion(assertion_id)
+        current = self.current_status(assertion_id)
+        if current in {"superseded", "revoked", "expired", "rejected"}:
+            raise AssertionError("terminal assertion status cannot be changed")
         event={"event_type":event_type,"status":status,"actor_ref":actor_ref,"reason":reason,"evidence_refs":list(evidence_refs)}
         with self.db:
             self.db.execute("INSERT INTO lifecycle_events(assertion_id,event_type,status,event_json) VALUES(?,?,?,?)",
