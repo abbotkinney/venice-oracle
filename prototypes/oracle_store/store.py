@@ -26,6 +26,8 @@ def _term(term: Any, field: str) -> dict[str, Any]:
     kind, value = term.get("term_type"), term.get("value")
     if kind not in {"iri", "literal"} or not isinstance(value, str) or not 1 <= len(value) <= 2048:
         raise AssertionError(f"{field} requires term_type iri|literal and a 1..2048 character value")
+    if kind == "iri" and (term.get("datatype") is not None or term.get("language") is not None):
+        raise AssertionError(f"{field} IRI terms cannot carry literal metadata")
     result = {"term_type": kind, "value": value}
     if kind == "literal":
         datatype, language = term.get("datatype"), term.get("language")
