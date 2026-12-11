@@ -605,6 +605,8 @@ class FederationNode:
                     "INSERT INTO federation_challenges(peer_id,nonce,direction,created_at,consumed) VALUES(?,?,?,?,0)",
                     (peer_id, nonce, "inbound", issued),
                 )
+        except FederationError:
+            raise
         except Exception as exc:
             raise FederationError("challenge replay rejected") from exc
         acknowledgement = _sign(self.private_key, {
