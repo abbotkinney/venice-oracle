@@ -193,9 +193,40 @@ class OracleAuthorityRegistry:
             )
         return record
 
+    def expire_due(self, *, now: str | None = None) -> int:
+        instant = _instant(now or _now())
+        rows = self.db.execute(
+            "SELECT grant_id,grant_json,resource_type,resource_id,issuer_id FROM authority_grants WHERE status='active'"
+        ).fetchall()
+        expired = 0
+        for row in rows:
+            try:
+                if _instant(json.loads(row["grant_json"])["validity"]["expires_at"]) > instant:
+                    continue
+            except (KeyError, ValueError, TypeError):
+                continue
+            record = json.loads(row["grant_json"])
+            record["status"] = "expired"
+            with self.db:
+                self.db.execute(
+                    "UPDATE authority_grants SET status='expired',grant_json=? WHERE grant_id=? AND status='active'",
+                    (_canonical(record), row["grant_id"]),
+                )
+                self._record_event(
+                    "authority.expired", row["grant_id"], actor="local-authority-runtime",
+                    actor_type="service", grant_id=row["grant_id"],
+                    scope=row["resource_type"] + ":" + row["resource_id"],
+                    details="Grant expired at its declared validity boundary.",
+                    evidence_value=row["grant_id"],
+                    authority_basis="persisted-grant-validity",
+                )
+            expired += 1
+        return expired
+
     def matching_grant(self, principal_id: str, action: str, resource_type: str,
                        resource_id: str, *, now: str | None = None) -> dict[str, Any] | None:
         instant = _instant(now or _now())
+        self.expire_due(now=instant.isoformat().replace("+00:00", "Z"))
         rows = self.db.execute(
             """SELECT grant_json FROM authority_grants
                WHERE principal_id=? AND action=? AND resource_type=? AND resource_id=? AND status='active'""",
@@ -263,6 +294,7 @@ class OracleAuthorityRegistry:
         return event
 
     def list_grants(self) -> list[dict[str, Any]]:
+        self.expire_due()
         rows = self.db.execute("SELECT grant_json FROM authority_grants ORDER BY created_at,grant_id").fetchall()
         return [json.loads(row["grant_json"]) for row in rows]
 
