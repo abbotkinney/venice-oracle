@@ -54,7 +54,7 @@ Each side independently configures what the other peer may publish to it. A
 local grant is not a global or reciprocal grant. In addition, runtime actions
 are checked against the persistent authority-grant registry: assertion append,
 federation export/import, peer revocation, and lifecycle revocation each need
-an exact principal/action/resource grant with an active validity interval.
+an exact principal/action/resource grant with an active validity interval. SRR reads use `assertion.read` grants; SRR writes check the reporter's `assertion.append` grant and the local node's signing grant. Low-level unsigned store inserts remain local-only and cannot be exported.
 Grant creation and expiry/revocation produce governance events validated
 against the shared event schema. The configured local owner principal is a
 bootstrap trust boundary tied to local configuration and database access; it
@@ -68,7 +68,7 @@ a peer cannot grant itself namespace scope by changing its descriptor.
 
 The protocol uses schema-validated signed challenge/response with fresh random
 nonces, peer and recipient binding, timestamps, and an explicit protocol
-version. Signed bundles are bound to a one-use handshake nonce and are rejected
+version. Challenges and acknowledgements expire after 60 seconds; pending admission is bounded to 1,024 global challenges, 8 inbound per peer, and 4 outbound per peer. Signed bundles are bound to a one-use handshake nonce and are rejected
 on replay, staleness, key mismatch, recipient mismatch, unsupported version,
 invalid content digest, missing/invalid origin signature, missing authority
 grant, or unauthorized namespace. The transfer peer signature authenticates
@@ -85,6 +85,8 @@ updates are applied only when the peer has explicit revocation scope for the
 namespace. A terminal local lifecycle state cannot be reopened by a later
 stale bundle. Peer synchronization freshness is observable; offline or stale
 peers may not know recent revocations and must not be represented as current.
+
+Federation agreements are bilateral and locally approved; the current prototype does not establish a global multi-peer membership consensus. Each node can independently suspend or revoke its local agreement.
 
 ## RP13E / CHIRP adapter boundary
 
