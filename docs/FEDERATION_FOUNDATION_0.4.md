@@ -21,7 +21,7 @@ Private keys remain with the caller and are not stored by OracleStore. Public-ke
 
 ## Authority boundary
 
-A grant is narrow: one principal, action, and namespace. Missing, expired, revoked, mismatched, or out-of-scope grants deny. Grant creation is a local owner-controlled operation; the runtime does not infer that an agent, platform account, or peer can issue grants. This foundation does not authorize arbitrary execution, repository mutation, deployment, radio control, or external writes.
+A grant is narrow: one principal, action, and namespace. Missing, expired, revoked, mismatched, or out-of-scope grants deny. Grant creation and revocation require the configured local owner principal and JSON Schema validation. This is a local bootstrap boundary, not cryptographic proof of the human operator; operating-system access to the database and local configuration remains trusted. The runtime does not infer that an agent, platform account, or peer can issue grants. This foundation does not authorize arbitrary execution, repository mutation, deployment, radio control, or external writes.
 
 ## Replication semantics
 
@@ -33,12 +33,12 @@ The static read-only dashboard is in dashboard/index.html. It is a view, not a s
 
 ## Tests
 
-Install requirements.txt and run python -m unittest discover -s tests -v.
+Install requirements.txt and run python -m unittest discover -s tests -v. Authority grants are validated against the repository authority-grant JSON Schema before persistence.
 
 Run the local read-only status page with:
 
     python -m pip install -r requirements.txt
-    python -m venice_oracle.server --db ./venice-oracle.sqlite --local-peer-id peer:local
+    python -m venice_oracle.server --db ./venice-oracle.sqlite --local-peer-id peer:local --owner-principal-id owner:local
 
 Then open http://127.0.0.1:8765/. The service binds only to loopback and exposes GET-only status and health routes. It is not a remote management API.
 
