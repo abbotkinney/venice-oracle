@@ -83,6 +83,27 @@ class OracleAuthorityRegistryTests(unittest.TestCase):
             self.store.db.execute("DELETE FROM authority_grants WHERE grant_id='grant-a'")
             self.store.db.commit()
 
+    def test_historical_grant_receipt_checks_exact_scope_and_revocation_time(self):
+        self.authority.grant(
+            grant_id="history-grant", principal_id="peer:a", action="assertion.revoke",
+            resource_type="namespace", resource_id="urn:ns:public", issuer_id="owner:local",
+            not_before="2025-01-01T00:00:00Z", expires_at="2099-01-01T00:00:00Z",
+            authority_evidence=["owner approval"], evidence=["historical grant test"],
+        )
+        self.assertTrue(self.authority.verify_historical_grant(
+            "history-grant", "peer:a", {"assertion.revoke"}, "namespace",
+            "urn:ns:public", "2026-01-01T00:00:00Z",
+        ))
+        self.assertFalse(self.authority.verify_historical_grant(
+            "history-grant", "peer:b", {"assertion.revoke"}, "namespace",
+            "urn:ns:public", "2026-01-01T00:00:00Z",
+        ))
+        self.authority.revoke("history-grant", issuer_id="owner:local", reason="scope withdrawn")
+        self.assertFalse(self.authority.verify_historical_grant(
+            "history-grant", "peer:a", {"assertion.revoke"}, "namespace",
+            "urn:ns:public", "2098-01-01T00:00:00Z",
+        ))
+
     def test_revoked_grant_cannot_be_reactivated(self):
         self.grant()
         self.authority.revoke("grant-a", issuer_id="owner:local", reason="test")
