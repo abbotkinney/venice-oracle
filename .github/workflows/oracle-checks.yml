@@ -1,6 +1,7 @@
 name: Oracle foundation checks
 
 on:
+  workflow_dispatch:
   push:
     branches: ["main", "governance/oracle-0.1.1", "governance/event-authority-contracts"]
   pull_request:
