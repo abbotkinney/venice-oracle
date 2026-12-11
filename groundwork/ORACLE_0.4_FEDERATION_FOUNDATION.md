@@ -125,11 +125,11 @@ The current PR does not change RP13E or CHIRP wire formats.
 - replayed challenges/bundles and tampered signatures are rejected;
 - identical records are idempotent; conflicting content is preserved and
   recorded for review;
-- explicit lifecycle revocation propagates only under a configured scope;
+- assertion `revoked` lifecycle state propagates only under receiver-local namespace scope and an active receiver-side grant, with a matching historical authority receipt;
 - an interrupted/unsynchronized peer catches up on a later sync;
 - peer freshness becomes stale after the configured freshness interval;
 - Kernel SRR compatibility reads the same canonical store and cannot cross
-  namespaces without host authorization.
+  namespaces without a persisted, exact `assertion.read` grant.
 
 CI results must be recorded against the exact tested commit. The current
 workflow installs `cryptography` and `jsonschema`, runs store/authority/SRR/
@@ -140,7 +140,7 @@ production network service, live key provisioning, or deployment is implied.
 
 ## Explicitly not implemented
 
-No global identity authority, trust-on-first-use, key rotation protocol,
+No global identity authority, trust-on-first-use, signed peer-identity or authority-grant revocation/tombstone propagation across multiple peers, key rotation protocol,
 hardware-backed key custody, distributed consensus, cross-peer transaction,
 automatic conflict winner, large-batch pagination, continuous sync scheduler,
 production TLS termination, DDoS controls, or capability issuance. Federation
