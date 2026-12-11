@@ -50,6 +50,9 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(self.b.import_bundle(bundle, signature), 1)
         self.assertEqual(self.b.import_bundle(bundle, signature), 0)
         self.assertEqual(len(self.b.reverse_lookup("venice:public", {"kind":"iri","value":"peer:b"})), 1)
+        sync = self.b.status()["sync_status"]
+        self.assertEqual(sync[0]["records_received"], 1)
+        self.assertEqual(sync[0]["peer_id"], "peer:a")
 
     def test_tampered_bundle_fails_signature(self):
         bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
