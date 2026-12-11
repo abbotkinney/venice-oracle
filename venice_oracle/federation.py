@@ -41,9 +41,11 @@ class Identity:
 
 class OracleStore:
     """Persistent canonical peer, federation, authority, assertion and lifecycle store."""
-    def __init__(self, path="venice-oracle.sqlite", local_peer_id=None):
+    def __init__(self, path="venice-oracle.sqlite", local_peer_id=None, owner_principal_id=None):
         if not local_peer_id: raise FederationError("local_peer_id is required to bind this database to one node identity")
+        if not owner_principal_id: raise FederationError("owner_principal_id is required for local authority bootstrap")
         self.local_peer_id = local_peer_id
+        self.owner_principal_id = owner_principal_id
         self.path = str(path)
         if self.path != ":memory:": Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path)
@@ -55,7 +57,7 @@ class OracleStore:
         CREATE TABLE IF NOT EXISTS peers(peer_id TEXT PRIMARY KEY,public_key TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','active','revoked')),created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS federations(federation_id TEXT PRIMARY KEY,label TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','suspended','closed')),created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS memberships(federation_id TEXT NOT NULL REFERENCES federations(federation_id),peer_id TEXT NOT NULL REFERENCES peers(peer_id),status TEXT NOT NULL CHECK(status IN ('pending','active','revoked')),joined_at TEXT NOT NULL,PRIMARY KEY(federation_id,peer_id));
-        CREATE TABLE IF NOT EXISTS authority_grants(grant_id TEXT PRIMARY KEY,principal_id TEXT NOT NULL,action TEXT NOT NULL,resource_type TEXT NOT NULL,resource_id TEXT NOT NULL,issuer_id TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','revoked','expired')),not_before TEXT NOT NULL,expires_at TEXT NOT NULL,created_at TEXT NOT NULL,revoked_at TEXT);
+        CREATE TABLE IF NOT EXISTS authority_grants(grant_id TEXT PRIMARY KEY,principal_id TEXT NOT NULL,action TEXT NOT NULL,resource_type TEXT NOT NULL,resource_id TEXT NOT NULL,issuer_id TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','revoked','expired')),not_before TEXT NOT NULL,expires_at TEXT NOT NULL,created_at TEXT NOT NULL,revoked_at TEXT,grant_json TEXT);
         CREATE INDEX IF NOT EXISTS idx_grants_check ON authority_grants(principal_id,action,resource_type,resource_id,status);
         CREATE TABLE IF NOT EXISTS assertions(seq INTEGER PRIMARY KEY AUTOINCREMENT,assertion_id TEXT NOT NULL UNIQUE,namespace TEXT NOT NULL,graph_id TEXT NOT NULL,subject TEXT NOT NULL,predicate TEXT NOT NULL,object_json TEXT NOT NULL,object_key TEXT NOT NULL,provenance_json TEXT NOT NULL,origin_peer TEXT NOT NULL,origin_signature TEXT,content_digest TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_assertion_subject ON assertions(namespace,graph_id,subject,seq);
@@ -67,6 +69,9 @@ class OracleStore:
         columns={row["name"] for row in self.db.execute("PRAGMA table_info(assertions)").fetchall()}
         if "origin_signature" not in columns:
             self.db.execute("ALTER TABLE assertions ADD COLUMN origin_signature TEXT")
+        grant_columns={row["name"] for row in self.db.execute("PRAGMA table_info(authority_grants)").fetchall()}
+        if "grant_json" not in grant_columns:
+            self.db.execute("ALTER TABLE authority_grants ADD COLUMN grant_json TEXT")
         self.db.commit()
     def close(self): self.db.close()
     def _event(self, kind, subject, payload, actor="local-runtime", scope=None, grant_id=None):
@@ -125,17 +130,43 @@ class OracleStore:
             self.db.execute("INSERT INTO memberships VALUES(?,?,?,?) ON CONFLICT(federation_id,peer_id) DO UPDATE SET status=excluded.status",
                 (federation_id,peer_id,status,utc_now()))
             self._event("federation.membership_changed",peer_id,{"federation_id":federation_id,"status":status})
-    def grant_authority(self, grant_id, principal_id, action, resource_type, resource_id, issuer_id, expires_at, not_before=None):
-        if not all((grant_id,principal_id,action,resource_type,resource_id,issuer_id,expires_at)): raise FederationError("all grant fields required")
+    def grant_authority(self, grant_id, principal_id, action, resource_type, resource_id, issuer_id, expires_at, not_before=None, principal_type="service", authority_evidence=None, evidence=None):
+        if not all((grant_id,principal_id,action,resource_type,resource_id,issuer_id,expires_at)):
+            raise FederationError("all grant fields required")
+        if issuer_id != self.owner_principal_id:
+            raise FederationError("only the configured local owner principal may bootstrap grants")
+        if not authority_evidence or not evidence:
+            raise FederationError("issuer authority evidence and grant evidence are required")
         start=not_before or utc_now()
         try:
-            a=datetime.fromisoformat(start.replace("Z","+00:00")); b=datetime.fromisoformat(expires_at.replace("Z","+00:00"))
+            a=datetime.fromisoformat(start.replace("Z","+00:00"))
+            b=datetime.fromisoformat(expires_at.replace("Z","+00:00"))
             if a.tzinfo is None or b.tzinfo is None or b<=a: raise ValueError()
-        except ValueError as exc: raise FederationError("grant timestamps must be timezone-aware and expiry later than start") from exc
+        except ValueError as exc:
+            raise FederationError("grant timestamps must be timezone-aware and expiry later than start") from exc
+        grant_record={"schema_version":"0.1","authority_id":grant_id,
+          "principal":{"id":principal_id,"type":principal_type},
+          "issuer":{"principal_id":issuer_id,"authority_evidence":authority_evidence},
+          "resource_scope":[{"resource_type":resource_type,"resource_id":resource_id}],
+          "allowed_actions":[action],"denied_actions":[],"conditions":[],
+          "validity":{"not_before":start,"expires_at":expires_at},
+          "delegation":{"permitted":False,"max_depth":0},"status":"active",
+          "evidence":evidence,"revocation_ref":None}
+        try:
+            from jsonschema import validate
+            schema_path=Path(__file__).resolve().parents[1]/"schemas"/"authority-grant.schema.json"
+            validate(grant_record,json.loads(schema_path.read_text(encoding="utf-8")))
+        except Exception as exc:
+            raise FederationError("authority grant failed JSON Schema validation") from exc
         with self.db:
-            self.db.execute("INSERT INTO authority_grants VALUES(?,?,?,?,?,?,?,?,?,?,NULL)",
-                (grant_id,principal_id,action,resource_type,resource_id,issuer_id,"active",start,expires_at,utc_now()))
-            self._event("authority.granted",grant_id,{"principal_id":principal_id,"action":action,"resource_type":resource_type,"resource_id":resource_id,"issuer_id":issuer_id,"expires_at":expires_at},actor=issuer_id,scope=resource_id,grant_id=grant_id)
+            self.db.execute("""INSERT INTO authority_grants
+              (grant_id,principal_id,action,resource_type,resource_id,issuer_id,status,not_before,expires_at,created_at,revoked_at,grant_json)
+              VALUES(?,?,?,?,?,?,?,?,?,?,NULL,?)""",
+              (grant_id,principal_id,action,resource_type,resource_id,issuer_id,"active",start,expires_at,utc_now(),canonical(grant_record).decode()))
+            self._event("authority.granted",grant_id,{"principal_id":principal_id,"action":action,
+              "resource_type":resource_type,"resource_id":resource_id,"issuer_id":issuer_id,
+              "expires_at":expires_at,"grant_digest":digest(grant_record)},
+              actor=issuer_id,scope=resource_id,grant_id=grant_id)
     def revoke_authority(self, grant_id, issuer_id, reason):
         with self.db:
             cur=self.db.execute("UPDATE authority_grants SET status='revoked',revoked_at=? WHERE grant_id=? AND status='active' AND issuer_id=?",(utc_now(),grant_id,issuer_id))
