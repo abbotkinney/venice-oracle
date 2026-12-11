@@ -20,12 +20,12 @@ class FederationRuntimeTests(unittest.TestCase):
         self.b.create_federation("fed:venice", "Venice federation")
         self.a.set_membership("fed:venice", "peer:a"); self.a.set_membership("fed:venice", "peer:b")
         self.b.set_membership("fed:venice", "peer:a"); self.b.set_membership("fed:venice", "peer:b")
-        self.a.grant_authority("a-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
-        self.b.grant_authority("b-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
-        self.a.grant_authority("a-export", "peer:a", "federation.export", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
-        self.a.grant_authority("a-import-b", "peer:b", "federation.import", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z")
-        self.b.grant_authority("b-export", "peer:b", "federation.export", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
-        self.b.grant_authority("b-import-a", "peer:a", "federation.import", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z")
+        self.a.grant_authority("a-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z", authority_evidence=["synthetic owner approval fixture"], evidence=["unit test evidence"])
+        self.b.grant_authority("b-write", "peer:a", "assertion.append", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z", authority_evidence=["synthetic owner approval fixture"], evidence=["unit test evidence"])
+        self.a.grant_authority("a-export", "peer:a", "federation.export", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z", authority_evidence=["synthetic owner approval fixture"], evidence=["unit test evidence"])
+        self.a.grant_authority("a-import-b", "peer:b", "federation.import", "namespace", "venice:public", "owner:a", "2099-01-01T00:00:00Z", authority_evidence=["synthetic owner approval fixture"], evidence=["unit test evidence"])
+        self.b.grant_authority("b-export", "peer:b", "federation.export", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z", authority_evidence=["synthetic owner approval fixture"], evidence=["unit test evidence"])
+        self.b.grant_authority("b-import-a", "peer:a", "federation.import", "namespace", "venice:public", "owner:b", "2099-01-01T00:00:00Z", authority_evidence=["synthetic owner approval fixture"], evidence=["unit test evidence"])
 
     def tearDown(self):
         self.a.close(); self.b.close(); self.tmp.cleanup()
@@ -40,7 +40,7 @@ class FederationRuntimeTests(unittest.TestCase):
         envelope = json.loads(event["payload_json"])
         self.assertEqual(envelope["authority"]["grant_id"], "a-write")
         self.assertEqual(envelope["authority"]["basis"], "scoped_grant")
-        self.a.close(); self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a")
+        self.a.close(); self.a = OracleStore(Path(self.tmp.name) / "a.sqlite", local_peer_id="peer:a", owner_principal_id="owner:a")
         self.assertEqual(len(self.a.list_assertions("venice:public")), 1)
 
     def test_two_node_signed_replication_and_idempotent_replay(self):
@@ -72,6 +72,15 @@ class FederationRuntimeTests(unittest.TestCase):
         self.a.revoke_authority("a-export", "owner:a", "test")
         with self.assertRaises(FederationError): self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
         self.assertFalse(self.a.authorize("peer:b", "federation.import", "venice:private"))
+
+
+    def test_non_owner_cannot_issue_or_revoke_authority(self):
+        with self.assertRaises(FederationError):
+            self.a.grant_authority("bad-grant", "peer:a", "assertion.append", "namespace",
+                "venice:public", "not-owner", "2099-01-01T00:00:00Z",
+                authority_evidence=["fake"], evidence=["fake"])
+        with self.assertRaises(FederationError):
+            self.a.revoke_authority("a-write", "not-owner", "unauthorized")
 
     def test_peer_key_change_requires_explicit_rotation(self):
         with self.assertRaises(FederationError):
