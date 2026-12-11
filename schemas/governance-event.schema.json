@@ -48,7 +48,14 @@
         "execution.started",
         "execution.completed",
         "execution.failed",
-        "execution.deferred"
+        "execution.deferred",
+        "peer.registered",
+        "peer.approved",
+        "peer.revoked",
+        "federation.created",
+        "federation.membership_changed",
+        "assertion.appended",
+        "assertion.replicated"
       ]
     },
     "occurred_at": {
