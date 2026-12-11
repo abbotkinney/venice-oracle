@@ -58,6 +58,9 @@ class OracleAuthorityRegistryTests(unittest.TestCase):
             now="2026-12-11T00:00:00Z",
         ))
         row = self.store.db.execute("SELECT status FROM authority_grants WHERE grant_id='grant-a'").fetchone()
+        self.assertEqual(row["status"], "active")
+        self.assertEqual(self.authority.expire_due(now="2026-12-11T00:00:00Z"), 1)
+        row = self.store.db.execute("SELECT status FROM authority_grants WHERE grant_id='grant-a'").fetchone()
         self.assertEqual(row["status"], "expired")
         self.assertEqual(self.authority.recent_events(1)[0]["event_type"], "authority.expired")
 
