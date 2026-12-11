@@ -19,7 +19,8 @@
     "Durable local identity and remote peer-key pins, bilateral federation agreements and membership records.",
     "Schema-validated Ed25519 challenge/response and signed bundles; separate origin-node signatures preserve the original assertion signer across relays.",
     "Replay protection, bounded challenge admission, idempotent imports and explicit conflict preservation.",
-    "Loopback-only read-only runtime dashboard and this static project-status index."
+    "Loopback-only read-only runtime dashboard and this static project-status index.",
+    "Lifecycle propagation requires a matching persisted governance receipt and verifies the originating grant's validity at event time; unauthorized remote revocations remain recorded as claims."
   ],
   "architecture": [
     {
