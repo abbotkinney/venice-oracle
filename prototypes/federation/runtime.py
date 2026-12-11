@@ -125,9 +125,12 @@ class FederationNode:
                 raise FederationError("a node cannot trust itself as a remote peer")
             pub = config.get("public_key")
             kid = config.get("key_id")
-            if not pub or not kid:
-                raise FederationError(f"trusted peer {remote_id} requires pinned key_id and public_key")
+            if (not isinstance(pub, str) or not pub or not isinstance(kid, str)
+                    or not 1 <= len(kid) <= 128 or len(remote_id) > 256):
+                raise FederationError(f"trusted peer {remote_id} requires bounded pinned key_id and public_key")
             _public_key(pub)
+            if "revoked" in config and type(config["revoked"]) is not bool:
+                raise FederationError("trusted peer revoked flag must be boolean")
             raw_namespaces = config.get("namespaces", ())
             raw_revoke_namespaces = config.get("revoke_namespaces", ())
             if (isinstance(raw_namespaces, str) or not isinstance(raw_namespaces, (tuple, list, set, frozenset))
@@ -205,10 +208,14 @@ class FederationNode:
         if type(created_at) is not int or abs(int(self.clock()) - created_at) > self.max_clock_skew:
             raise FederationError("stale peer descriptor")
         namespaces = descriptor.get("namespaces")
-        if not isinstance(namespaces, list) or len(namespaces) > 256 or any(not isinstance(x, str) or not x for x in namespaces):
+        if (not isinstance(namespaces, list) or len(namespaces) > 256
+                or any(not isinstance(x, str) or not 1 <= len(x) <= 512 for x in namespaces)
+                or len(set(namespaces)) != len(namespaces)):
             raise FederationError("invalid peer namespace descriptor")
         versions = descriptor.get("protocol_versions", [])
-        if not isinstance(versions, list) or PROTOCOL_VERSION not in versions:
+        if (not isinstance(versions, list) or not 1 <= len(versions) <= 16
+                or any(not isinstance(x, str) or not 1 <= len(x) <= 64 for x in versions)
+                or len(set(versions)) != len(versions) or PROTOCOL_VERSION not in versions):
             raise FederationError("no mutually supported federation protocol version")
         return peer_id, config, key
 
@@ -219,6 +226,10 @@ class FederationNode:
         nonce = secrets.token_urlsafe(24)
         now = int(self.clock())
         with self.store.db:
+            self.store.db.execute(
+                "DELETE FROM federation_challenges WHERE created_at < ?",
+                (now - self.max_clock_skew,),
+            )
             self.store.db.execute(
                 "INSERT INTO federation_challenges(peer_id,nonce,direction,created_at,consumed) VALUES(?,?,?,?,0)",
                 (remote_peer_id, nonce, "outbound", now),
@@ -249,6 +260,10 @@ class FederationNode:
             raise FederationError("stale challenge")
         try:
             with self.store.db:
+                self.store.db.execute(
+                    "DELETE FROM federation_challenges WHERE created_at < ?",
+                    (now - self.max_clock_skew,),
+                )
                 self.store.db.execute(
                     "INSERT INTO federation_challenges(peer_id,nonce,direction,created_at,consumed) VALUES(?,?,?,?,0)",
                     (peer_id, nonce, "inbound", issued),
