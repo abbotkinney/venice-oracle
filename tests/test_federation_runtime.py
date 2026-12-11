@@ -47,6 +47,9 @@ class FederationRuntimeTests(unittest.TestCase):
             subject="peer:a", predicate="peer:knows", object_term={"kind":"iri","value":"peer:b"},
             provenance={"source":"owner-record","evidence":"test"})
         bundle, signature = self.a.export_bundle(self.a_id, "peer:b", "venice:public", "fed:venice")
+        export_event = self.a.db.execute("SELECT payload_json FROM lifecycle_events WHERE event_type='federation.bundle.exported'").fetchone()
+        self.assertIsNotNone(export_event)
+        self.assertEqual(json.loads(export_event["payload_json"])["authority"]["grant_id"], "a-export")
         self.assertEqual(self.b.import_bundle(bundle, signature), 1)
         self.assertEqual(self.b.import_bundle(bundle, signature), 0)
         self.assertEqual(len(self.b.reverse_lookup("venice:public", {"kind":"iri","value":"peer:b"})), 1)
