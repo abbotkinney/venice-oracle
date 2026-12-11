@@ -101,6 +101,7 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
         self.srr.add(self.assertion())
         self.store.close()
         self.store = OracleAssertionStore(self.path)
+        self.authority = OracleAuthorityRegistry(self.store, owner_principal_id="owner:local")
         self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority)
         self.assertEqual(len(self.srr.by_object(iri("urn:resource:radio"), namespace_id="urn:ns:a")), 1)
 
