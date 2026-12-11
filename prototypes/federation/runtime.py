@@ -17,6 +17,7 @@ from typing import Any, Callable, Mapping
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from jsonschema import FormatChecker, validate
 
 from prototypes.oracle_store.store import OracleAssertionStore, STATUSES
 from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityRegistry
@@ -24,11 +25,21 @@ from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityReg
 
 PROTOCOL_VERSION = "oracle-federation/0.1"
 MAX_CLOCK_SKEW_SECONDS = 300
+_MESSAGE_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "federation-message-0.1.schema.json"
+with _MESSAGE_SCHEMA_PATH.open("r", encoding="utf-8") as _schema_file:
+    _MESSAGE_SCHEMA = json.load(_schema_file)
 TERMINAL_STATUSES = {"superseded", "revoked", "expired", "rejected"}
 
 
 class FederationError(ValueError):
     """A federation message failed identity, freshness, scope, or schema checks."""
+
+
+def _validate_message(message: Mapping[str, Any]) -> None:
+    try:
+        validate(message, _MESSAGE_SCHEMA, format_checker=FormatChecker())
+    except Exception as exc:
+        raise FederationError("federation message failed JSON Schema validation") from exc
 
 
 def canonical_json(value: Any) -> bytes:
@@ -481,15 +492,18 @@ class FederationNode:
                 "INSERT INTO federation_challenges(peer_id,nonce,direction,created_at,consumed) VALUES(?,?,?,?,0)",
                 (remote_peer_id, nonce, "outbound", now),
             )
-        return _sign(self.private_key, {
+        message = _sign(self.private_key, {
             "message_type": "challenge", "protocol_version": PROTOCOL_VERSION,
             "sender_id": self.peer_id, "receiver_id": remote_peer_id, "nonce": nonce,
             "issued_at": now, "descriptor": self.descriptor(),
         })
+        _validate_message(message)
+        return message
 
     def accept_challenge(self, challenge: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(challenge, Mapping):
             raise FederationError("challenge must be an object")
+        _validate_message(challenge)
         if challenge.get("message_type") != "challenge" or challenge.get("protocol_version") != PROTOCOL_VERSION:
             raise FederationError("unsupported challenge")
         if challenge.get("receiver_id") != self.peer_id:
@@ -517,16 +531,19 @@ class FederationNode:
                 )
         except Exception as exc:
             raise FederationError("challenge replay rejected") from exc
-        return _sign(self.private_key, {
+        acknowledgement = _sign(self.private_key, {
             "message_type": "challenge_ack", "protocol_version": PROTOCOL_VERSION,
             "sender_id": self.peer_id, "receiver_id": peer_id, "nonce": nonce,
             "issued_at": now, "descriptor": self.descriptor(),
         })
+        _validate_message(acknowledgement)
+        return acknowledgement
 
     def verify_challenge_ack(self, remote_peer_id: str, challenge: Mapping[str, Any],
                              acknowledgement: Mapping[str, Any]) -> None:
         if not isinstance(acknowledgement, Mapping) or acknowledgement.get("message_type") != "challenge_ack":
             raise FederationError("invalid challenge acknowledgement")
+        _validate_message(acknowledgement)
         if acknowledgement.get("protocol_version") != PROTOCOL_VERSION:
             raise FederationError("incompatible challenge acknowledgement version")
         if acknowledgement.get("sender_id") != remote_peer_id or acknowledgement.get("receiver_id") != self.peer_id:
@@ -633,6 +650,7 @@ class FederationNode:
             "issued_at": int(self.clock()), "descriptor": self.descriptor(),
             "records": records,
         })
+        _validate_message(bundle)
         for namespace, grant_id in export_grants.items():
             self.authority.record_event(
                 "federation.bundle.exported", "peer", remote_peer_id, actor=self.peer_id,
@@ -646,6 +664,7 @@ class FederationNode:
     def receive_bundle(self, bundle: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(bundle, Mapping):
             raise FederationError("bundle must be an object")
+        _validate_message(bundle)
         if bundle.get("message_type") != "assertion_bundle" or bundle.get("protocol_version") != PROTOCOL_VERSION:
             raise FederationError("unsupported assertion bundle")
         if bundle.get("receiver_id") != self.peer_id:
