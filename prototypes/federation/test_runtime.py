@@ -393,6 +393,18 @@ class FederationRuntimeTests(unittest.TestCase):
         with self.assertRaises(FederationError):
             restricted.receive_bundle(bundle)
 
+    def test_low_level_lifecycle_write_without_authority_receipt_cannot_be_exported(self):
+        self.a.append_assertion(envelope("unauthorized-local-revoke"))
+        self.a_store.append_lifecycle_event(
+            "unauthorized-local-revoke", "revoked",
+            actor_ref="urn:unapproved:actor", reason="direct low-level store bypass",
+        )
+        challenge = self.a.create_challenge("oracle-b")
+        ack = self.b.accept_challenge(challenge)
+        self.a.verify_challenge_ack("oracle-b", challenge, ack)
+        with self.assertRaises(FederationError):
+            self.a._make_bundle("oracle-b", challenge["nonce"])
+
     def test_revocation_propagates_only_under_explicit_lifecycle_scope(self):
         self.a.append_assertion(envelope("assertion-a"))
         self.a.synchronize(self.b)
