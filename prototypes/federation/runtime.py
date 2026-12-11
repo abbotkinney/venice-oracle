@@ -547,6 +547,65 @@ class FederationNode:
             if changed != 1:
                 raise FederationError("unknown or replayed outbound challenge")
 
+    def append_assertion(self, envelope: Mapping[str, Any]) -> dict[str, Any]:
+        """Append a local claim with a durable origin-node signature for later relay."""
+        if not isinstance(envelope, Mapping):
+            raise FederationError("assertion envelope must be an object")
+        record = OracleAssertionStore.validate(envelope)
+        namespace = record["graph"]["namespace_id"]
+        try:
+            grant_id = self.authority.require(self.peer_id, "assertion.append", "namespace", namespace)
+        except AuthorityError as exc:
+            raise FederationError(str(exc)) from exc
+        integrity = record["integrity"]
+        if integrity.get("origin_peer") or integrity.get("signature"):
+            raise FederationError("new local assertions must not arrive with a pre-populated origin identity or signature")
+        integrity["origin_peer"] = self.peer_id
+        integrity["signature"] = None
+        integrity["content_digest"] = None
+        record = OracleAssertionStore.validate(record)
+        signed_body = json.loads(json.dumps(record))
+        signed_body["integrity"]["content_digest"] = None
+        signed_body["integrity"]["signature"] = None
+        record["integrity"]["signature"] = _b64encode(self.private_key.sign(canonical_json(signed_body)))
+        saved = self.store.add_assertion(record)
+        self.authority.record_event(
+            "assertion.appended", "assertion", saved["assertion_id"], actor=self.peer_id,
+            actor_type="service", authority_basis="owner-issued assertion.append grant",
+            scope="namespace:" + namespace, grant_id=grant_id,
+            details="Local assertion appended with an origin-node signature.",
+            evidence_value=saved["integrity"]["content_digest"],
+        )
+        return saved
+
+    def _verify_origin_signature(self, envelope: Mapping[str, Any]) -> None:
+        integrity = envelope.get("integrity")
+        if not isinstance(integrity, Mapping):
+            raise FederationError("assertion integrity block is required")
+        origin_peer = integrity.get("origin_peer")
+        signature = integrity.get("signature")
+        if not isinstance(origin_peer, str) or not origin_peer or not isinstance(signature, str) or not signature:
+            raise FederationError("federated assertion must carry an origin peer and signature")
+        if origin_peer == self.peer_id:
+            key = self.private_key.public_key()
+        else:
+            config = self.trusted_peers.get(origin_peer)
+            if not config or config["revoked"]:
+                raise FederationError("assertion origin is not locally pinned and active")
+            key = _public_key(config["public_key"])
+        signed_body = json.loads(json.dumps(envelope))
+        signed_body["integrity"]["content_digest"] = None
+        signed_body["integrity"]["signature"] = None
+        try:
+            key.verify(_b64decode(signature), canonical_json(signed_body))
+        except (InvalidSignature, ValueError) as exc:
+            raise FederationError("assertion origin signature verification failed") from exc
+
+    def srr_adapter(self):
+        """Return the Kernel SRR facade wired to this node's authority and signer."""
+        from prototypes.srr.compat import SrrCompatibilityAdapter
+        return SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.append_assertion)
+
     def _make_bundle(self, remote_peer_id: str, nonce: str) -> dict[str, Any]:
         records = []
         for namespace in sorted(self.owned_namespaces):
@@ -556,6 +615,8 @@ class FederationNode:
                 raise FederationError(str(exc)) from exc
             rows = self.store.find(namespace_id=namespace, limit=self.max_batch + 1)
             for row in rows:
+                envelope = {key: value for key, value in row.items() if key != "current_status"}
+                self._verify_origin_signature(envelope)
                 if len(records) >= self.max_batch:
                     raise FederationError("batch limit exceeded; paginate before retrying")
                 envelope = dict(row)
@@ -631,6 +692,7 @@ class FederationNode:
             incoming_digest = envelope.get("integrity", {}).get("content_digest")
             if incoming_digest != validated["integrity"]["content_digest"]:
                 raise FederationError("assertion content digest mismatch")
+            self._verify_origin_signature(validated)
             initial_status = validated["lifecycle"]["assertion_status"]
             if initial_status != "recorded" and namespace not in config["revoke_namespaces"]:
                 raise FederationError("peer cannot import a pre-revoked assertion in this namespace")
