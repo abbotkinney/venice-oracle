@@ -96,16 +96,16 @@ class FederationRuntimeTests(unittest.TestCase):
             )
 
     def test_revoked_persisted_import_grant_denies_exchange(self):
-        self.a_store.add_assertion(envelope("authority-denied"))
+        self.a.append_assertion(envelope("authority-denied"))
         self.b_authority.revoke("oracle-b:fixture:1", issuer_id="owner:local", reason="import scope withdrawn")
         with self.assertRaises(FederationError):
             self.a.synchronize(self.b)
 
     def test_two_independent_nodes_exchange_records_both_directions(self):
-        self.a_store.add_assertion(envelope("assertion-a"))
+        self.a.append_assertion(envelope("assertion-a"))
         other = envelope("assertion-b")
         other["triple"]["subject"]["value"] = "urn:venice:peer:beta"
-        self.b_store.add_assertion(other)
+        self.b.append_assertion(other)
         result = self.a.synchronize(self.b)
         self.assertEqual(result["sent_to_remote"]["inserted"], 1)
         self.assertEqual(result["received_from_remote"]["inserted"], 1)
@@ -113,7 +113,7 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(self.b_store.get_assertion("assertion-a")["triple"]["subject"]["value"], "urn:venice:peer:alpha")
 
     def test_replay_of_consumed_bundle_is_rejected(self):
-        self.a_store.add_assertion(envelope("assertion-a"))
+        self.a.append_assertion(envelope("assertion-a"))
         challenge = self.a.create_challenge("oracle-b")
         ack = self.b.accept_challenge(challenge)
         self.a.verify_challenge_ack("oracle-b", challenge, ack)
@@ -138,7 +138,7 @@ class FederationRuntimeTests(unittest.TestCase):
                 }},
                 authority=persistent_authority,
             )
-            self.a_store.add_assertion(envelope("durable-replay"))
+            self.a.append_assertion(envelope("durable-replay"))
             challenge = self.a.create_challenge("oracle-b")
             acknowledgement = receiver.accept_challenge(challenge)
             self.a.verify_challenge_ack("oracle-b", challenge, acknowledgement)
@@ -313,7 +313,7 @@ class FederationRuntimeTests(unittest.TestCase):
             namespaces=("urn:venice:namespace:other",),
             revoke_namespaces=(),
         )
-        self.a_store.add_assertion(envelope("assertion-a"))
+        self.a.append_assertion(envelope("assertion-a"))
         challenge = self.a.create_challenge("oracle-b")
         ack = restricted.accept_challenge(challenge)
         self.a.verify_challenge_ack("oracle-b", challenge, ack)
@@ -322,7 +322,7 @@ class FederationRuntimeTests(unittest.TestCase):
             restricted.receive_bundle(bundle)
 
     def test_revocation_propagates_only_under_explicit_lifecycle_scope(self):
-        self.a_store.add_assertion(envelope("assertion-a"))
+        self.a.append_assertion(envelope("assertion-a"))
         self.a.synchronize(self.b)
         self.a_store.append_lifecycle_event(
             "assertion-a", "revoked", actor_ref="urn:venice:authority:a", reason="relationship withdrawn",
@@ -332,7 +332,7 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(self.b_store.current_status("assertion-a"), "revoked")
 
     def test_remote_revocation_without_explicit_grant_is_ignored(self):
-        self.a_store.add_assertion(envelope("revocation-scope"))
+        self.a.append_assertion(envelope("revocation-scope"))
         self.a_store.append_lifecycle_event(
             "revocation-scope", "revoked", actor_ref="urn:venice:authority:a", reason="withdrawn",
         )
@@ -355,8 +355,8 @@ class FederationRuntimeTests(unittest.TestCase):
             self.b.accept_challenge(challenge)
 
     def test_content_conflict_is_preserved_and_reported(self):
-        self.a_store.add_assertion(envelope("same-id", "urn:venice:resource:alpha"))
-        self.b_store.add_assertion(envelope("same-id", "urn:venice:resource:beta"))
+        self.a.append_assertion(envelope("same-id", "urn:venice:resource:alpha"))
+        self.b.append_assertion(envelope("same-id", "urn:venice:resource:beta"))
         result = self.a.synchronize(self.b)
         self.assertEqual(result["sent_to_remote"]["conflicts"], ["same-id"])
         self.assertEqual(
@@ -368,7 +368,7 @@ class FederationRuntimeTests(unittest.TestCase):
         )
 
     def test_partition_recovery_is_idempotent(self):
-        self.a_store.add_assertion(envelope("offline-record"))
+        self.a.append_assertion(envelope("offline-record"))
         self.assertEqual(self.b_store.find(namespace_id=NAMESPACE), [])
         first = self.a.synchronize(self.b)
         second = self.a.synchronize(self.b)
@@ -377,7 +377,7 @@ class FederationRuntimeTests(unittest.TestCase):
         self.assertEqual(len(self.b_store.find(namespace_id=NAMESPACE)), 1)
 
     def test_tampered_bundle_signature_is_rejected(self):
-        self.a_store.add_assertion(envelope("assertion-a"))
+        self.a.append_assertion(envelope("assertion-a"))
         challenge = self.a.create_challenge("oracle-b")
         ack = self.b.accept_challenge(challenge)
         self.a.verify_challenge_ack("oracle-b", challenge, ack)
@@ -387,7 +387,7 @@ class FederationRuntimeTests(unittest.TestCase):
             self.b.receive_bundle(bundle)
 
     def test_peer_sync_freshness_expires_after_partition(self):
-        self.a_store.add_assertion(envelope("freshness"))
+        self.a.append_assertion(envelope("freshness"))
         self.a.synchronize(self.b)
         self.assertTrue(self.a.peer_status("oracle-b")["fresh"])
         self.a.clock = lambda: 1796860800 + 301
@@ -410,7 +410,7 @@ class FederationRuntimeTests(unittest.TestCase):
         thread_b = threading.Thread(target=server_b.serve_forever, daemon=True)
         thread_a.start(); thread_b.start()
         try:
-            self.a_store.add_assertion(envelope("http-a"))
+            self.a.append_assertion(envelope("http-a"))
             client_a = FederationHTTPClient(self.a, f"http://127.0.0.1:{server_b.server_port}")
             result_a = client_a.sync_once("oracle-b")
             self.assertEqual(result_a["remote_result"]["inserted"], 1)
@@ -418,7 +418,7 @@ class FederationRuntimeTests(unittest.TestCase):
 
             record_b = envelope("http-b")
             record_b["triple"]["subject"]["value"] = "urn:venice:peer:beta"
-            self.b_store.add_assertion(record_b)
+            self.b.append_assertion(record_b)
             client_b = FederationHTTPClient(self.b, f"http://127.0.0.1:{server_a.server_port}")
             result_b = client_b.sync_once("oracle-a")
             self.assertEqual(result_b["remote_result"]["inserted"], 1)
