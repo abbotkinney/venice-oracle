@@ -170,7 +170,9 @@ class OracleStore:
         if bundle.get("target_peer") != self.local_peer_id: raise FederationError("bundle is addressed to a different Oracle node")
         federation_id=bundle.get("federation_id")
         member=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,sender)).fetchone()
-        if not member or member["status"] != "active": raise FederationError("sender is not an active member of this federation")
+        local_member=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,self.local_peer_id)).fetchone()
+        if not member or member["status"] != "active" or not local_member or local_member["status"] != "active":
+            raise FederationError("sender and receiver must be active members of this federation")
         peer=self.db.execute("SELECT public_key,status FROM peers WHERE peer_id=?",(sender,)).fetchone()
         if not peer or peer["status"]!="active": raise FederationError("sender is not trusted and active")
         try:
