@@ -231,7 +231,7 @@ class OracleAuthorityRegistry:
         allowed = {
             "peer.registered", "peer.approved", "peer.revoked",
             "federation.created", "federation.membership_changed",
-            "assertion.appended", "assertion.replicated", "federation.bundle.exported",
+            "assertion.appended", "assertion.replicated", "assertion.revoked", "federation.bundle.exported",
         }
         if event_type not in allowed:
             raise AuthorityError("unsupported governance event type")
