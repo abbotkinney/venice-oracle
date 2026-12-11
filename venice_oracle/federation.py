@@ -198,7 +198,8 @@ class OracleStore:
         if after_seq<0 or not 1<=limit<=500: raise FederationError("invalid sync cursor or batch limit")
         rows=self.db.execute("SELECT * FROM assertions WHERE namespace=? AND seq>? ORDER BY seq LIMIT ?",(namespace,after_seq,limit)).fetchall()
         bundle={"schema_version":"oracle-federation-bundle/0.1","sender_peer":identity.peer_id,"target_peer":target_peer,"federation_id":federation_id,"namespace":namespace,"items":[self._row(x) for x in rows],"created_at":utc_now()}
-        self._event("federation.bundle.exported",identity.peer_id,{"target_peer":target_peer,"namespace":namespace,"item_count":len(rows)},actor=identity.peer_id,scope=namespace,grant_id=grant["grant_id"])
+        with self.db:
+            self._event("federation.bundle.exported",identity.peer_id,{"target_peer":target_peer,"namespace":namespace,"item_count":len(rows)},actor=identity.peer_id,scope=namespace,grant_id=grant["grant_id"])
         return bundle,identity.sign(bundle)
     def import_bundle(self, bundle, signature_b64):
         if not isinstance(bundle,dict) or bundle.get("schema_version")!="oracle-federation-bundle/0.1": raise FederationError("unsupported bundle schema")
