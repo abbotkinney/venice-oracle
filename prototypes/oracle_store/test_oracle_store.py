@@ -57,6 +57,17 @@ class OracleAssertionStoreTests(unittest.TestCase):
     def test_reject_untyped_term(self):
         bad=envelope(); bad["triple"]["object"]={"value":"urn:venice:node:b"}
         with self.assertRaises(AssertionError): self.store.add_assertion(bad)
+    def test_reject_oversized_terms_and_invalid_literal_metadata(self):
+        oversized=envelope()
+        oversized["triple"]["object"]["value"]="x"*2049
+        with self.assertRaises(AssertionError): self.store.add_assertion(oversized)
+        both=envelope()
+        both["triple"]["object"]={"term_type":"literal","value":"x","datatype":"xsd:string","language":"en"}
+        with self.assertRaises(AssertionError): self.store.add_assertion(both)
+        iri_metadata=envelope()
+        iri_metadata["triple"]["object"]={"term_type":"iri","value":"urn:x","datatype":"xsd:string"}
+        with self.assertRaises(AssertionError): self.store.add_assertion(iri_metadata)
+
     def test_reject_missing_field(self):
         bad=envelope(); del bad["authority"]
         with self.assertRaises(AssertionError): self.store.add_assertion(bad)
