@@ -1,6 +1,7 @@
 name: Oracle foundation checks
 
 on:
+  workflow_dispatch:
   push:
     branches: ["main", "governance/oracle-0.1.1", "feat/oracle-0.4-federation-mainline"]
   pull_request:
@@ -43,6 +44,12 @@ jobs:
       - name: Check required foundation files
         run: |
           test -s README.md
+          test -s dashboard/index.html
+          test -s dashboard/app.js
+          test -s prototypes/federation/status.py
+          test -s prototypes/oracle_store/authority.py
+          test -s schemas/authority-grant.schema.json
+          test -s schemas/governance-event.schema.json
           test -s governance/HANDOFF_FOR_AI_CLIENTS.md
           test -s governance/SYSTEM_OF_RECORD.md
           test -s governance/ORACLE_OPERATING_MODEL.md
