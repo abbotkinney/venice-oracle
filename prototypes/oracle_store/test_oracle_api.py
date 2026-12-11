@@ -48,6 +48,31 @@ class OracleApiTests(unittest.TestCase):
         status,body,_=self.request("/v1/relationships/incoming",query="target=urn%3Avenice%3Anode%3Ab&namespace_id=urn%3Avenice%3Anamespace%3Atest&limit=1",principal="test-principal")
         self.assertEqual(status,"200 OK"); self.assertEqual(body["count"],1)
 
+    def test_kernel_srr_reverse_lookup_is_namespace_scoped_and_compatible(self):
+        status,body,_=self.request(
+            "/v1/srr/object",
+            query="kind=iri&value=urn%3Avenice%3Anode%3Ab&namespace_id=urn%3Avenice%3Anamespace%3Atest&limit=10",
+            principal="kernel",
+        )
+        self.assertEqual(status,"200 OK")
+        self.assertEqual(body["count"],1)
+        self.assertEqual(body["assertions"][0]["subject"],{"Iri":"urn:venice:node:a"})
+        self.assertEqual(body["assertions"][0]["object"],{"Iri":"urn:venice:node:b"})
+        status,_,_=self.request(
+            "/v1/srr/object",
+            query="kind=iri&value=urn%3Avenice%3Anode%3Ab&namespace_id=urn%3Aother",
+            principal="kernel",allowed=False,
+        )
+        self.assertEqual(status,"404 Not Found")
+
+    def test_srr_subject_and_predicate_reject_literals(self):
+        for path in ("/v1/srr/subject", "/v1/srr/predicate"):
+            status,body,_=self.request(
+                path,query="kind=literal&value=x&namespace_id=urn%3Avenice%3Anamespace%3Atest",
+                principal="kernel",
+            )
+            self.assertEqual(status,"400 Bad Request")
+
     def test_invalid_or_excessive_limit_rejected(self):
         status,_,_=self.request("/v1/relationships/incoming",query="target=x&namespace_id=n&limit=501",principal="test-principal")
         self.assertEqual(status,"400 Bad Request")
