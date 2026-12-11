@@ -119,6 +119,8 @@ class FederationNode:
         self.max_clock_skew = max_clock_skew
         self.trusted_peers: dict[str, dict[str, Any]] = {}
         for remote_id, config in trusted_peers.items():
+            if not isinstance(remote_id, str) or not remote_id or not isinstance(config, Mapping):
+                raise FederationError("trusted peer entries require a peer ID and configuration object")
             if remote_id == peer_id:
                 raise FederationError("a node cannot trust itself as a remote peer")
             pub = config.get("public_key")
