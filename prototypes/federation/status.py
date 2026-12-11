@@ -115,6 +115,16 @@ def status_snapshot(db_path: str | Path, *, now: int | None = None) -> dict:
                 except (ValueError, TypeError):
                     continue
 
+        sync_by_peer = {item["peer_id"]: item for item in sync}
+        sync = [
+            sync_by_peer.get(peer["peer_id"], {
+                "peer_id": peer["peer_id"], "known": False, "fresh": False,
+                "last_success_at": None, "age_seconds": None, "protocol_version": None,
+                "last_bundle_digest": None,
+            })
+            for peer in peers
+        ]
+
         conflicts = rows(
             "federation_conflicts",
             """SELECT peer_id,assertion_id,local_digest,remote_digest,observed_at
