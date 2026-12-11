@@ -1,0 +1,89 @@
+# Venice Oracle federation runtime — 0.1 prototype
+
+This prototype implements a transport-neutral, two-way federation exchange over
+the canonical Oracle assertion store. It uses Ed25519 peer keys, signed peer
+descriptors, fresh challenge/response handshakes, signed assertion bundles,
+explicit namespace allowlists, idempotent assertion IDs, conflict records,
+and scoped lifecycle revocation.
+
+## Install and test
+
+Python 3.12 is used by CI. Install the sole runtime dependency and run tests
+from the repository root:
+
+```sh
+python -m pip install -r requirements-federation.txt
+python -m unittest discover -s prototypes/federation -p 'test_*.py' -v
+```
+
+## Trust configuration
+
+Each node is provisioned out-of-band with:
+- its own Ed25519 private key and key ID;
+- its stable peer ID and namespaces it owns;
+- each remote peer's pinned Ed25519 public key and key ID;
+- the exact namespaces that peer may publish to this node;
+- the subset of those namespaces where the peer may propagate lifecycle revocation.
+
+A descriptor is self-signed, but self-signature alone does not establish trust.
+The receiver compares its key ID and public key with its local pin. Unknown,
+revoked, stale, or key-mismatched peers are rejected. Key rotation requires an
+out-of-band pin update; there is no trust-on-first-use behavior.
+
+## Exchange flow
+
+1. Initiator creates a signed challenge containing a fresh random nonce,
+   receiver binding, timestamp, protocol version, and signed descriptor.
+2. Receiver verifies the pinned identity, signature, timestamp, version, and
+   receiver binding; it records the nonce and returns a signed acknowledgement.
+3. Initiator verifies the acknowledgement and its nonce/peer binding.
+4. Initiator sends a signed, bounded assertion bundle bound to that nonce.
+5. Receiver verifies signature, freshness, one-time nonce, recipient, schema,
+   content digest, and namespace allowlist before importing records.
+6. The reverse direction repeats with a separate nonce.
+
+The WSGI adapter exposes:
+- `GET /healthz`
+- `GET /v1/federation/descriptor`
+- `POST /v1/federation/challenge`
+- `POST /v1/federation/sync`
+
+The HTTP adapter requires HTTPS for non-loopback requests. Put it behind a
+proper TLS reverse proxy and add network rate limits / request logging before
+any public deployment. Signed messages authenticate a pinned peer; they do
+not protect availability against denial-of-service traffic.
+
+## Scope and conflict rules
+
+- The assertion store remains the only canonical record store. The SRR facade
+  in `prototypes/srr/compat.py` maps the previous Kernel-facing triple API
+  into Oracle assertion envelopes; it does not create another SQLite schema.
+- Namespace publication and lifecycle revocation are distinct grants.
+- A remote peer's identity does not grant execution, resource access, policy
+  authority, radio transmit, or Phonecian Supervisor leases.
+- Imported assertions remain claims with their original provenance. The
+  federation signature authenticates the transfer peer, not the truth of the
+  assertion or its reporter.
+- Identical assertion ID + identical content digest is idempotent.
+- Same assertion ID + different digest is recorded as a conflict; local data
+  is not overwritten. Resolution is explicit/manual, not last-write-wins.
+- Revocation/supersession is applied only when the peer has explicit
+  `revoke_namespaces` scope. Terminal local states cannot be reopened.
+- Peer synchronization freshness is reported separately. A stale/offline peer
+  means newer revocations may be unknown; it must not be treated as current.
+- Batches are bounded to 100 records. Oversized batches fail explicitly; this
+  prototype does not yet paginate large namespaces.
+
+## Important limitations
+
+Prototype only: no production key custody, hardware-backed signing, automated
+key rotation, global trust roots, quorum/consensus, distributed transaction,
+conflict adjudication workflow, large-scale pagination, continuous background
+sync, rate limiting, or production deployment. The local two-node harness
+exercises the same signed protocol steps but is not a substitute for an
+independent network interoperability test.
+
+Never use an imported assertion as a capability or authorization decision.
+Phonecian Supervisor remains the sole lease issuer. Oracle records and
+federates claims; resource owners and execution services retain their own
+authority.
