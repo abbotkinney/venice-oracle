@@ -58,7 +58,8 @@
         "assertion.appended",
         "assertion.replicated",
         "assertion.revoked",
-        "federation.bundle.exported"
+        "federation.bundle.exported",
+        "federation.bundle.imported"
       ]
     },
     "occurred_at": {
