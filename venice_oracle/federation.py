@@ -74,6 +74,10 @@ class OracleStore:
             self.db.execute("ALTER TABLE authority_grants ADD COLUMN grant_json TEXT")
         self.db.commit()
     def close(self): self.db.close()
+    def _require_local_peer_active(self):
+        row=self.db.execute("SELECT status FROM peers WHERE peer_id=?",(self.local_peer_id,)).fetchone()
+        if not row or row["status"] != "active":
+            raise FederationError("local Oracle peer identity is not active")
     def _event(self, kind, subject, payload, actor="local-runtime", scope=None, grant_id=None):
         recorded = utc_now()
         event_id = digest({"event_type":kind,"subject_id":subject,"payload":payload})
@@ -201,6 +205,7 @@ class OracleStore:
         grant=self._matching_grant(principal_id,"assertion.append",namespace)
         if not grant: raise FederationError("authority denied: assertion.append")
         if not isinstance(identity,Identity) or identity.peer_id != self.local_peer_id: raise FederationError("assertion signer must be this Oracle node identity")
+        self._require_local_peer_active()
         if not all(isinstance(x,str) and x for x in (namespace,graph_id,subject,predicate)): raise FederationError("namespace, graph, subject and predicate required")
         if not isinstance(object_term,dict) or object_term.get("kind") not in ("iri","literal") or "value" not in object_term: raise FederationError("object must be a typed IRI or literal")
         if not isinstance(provenance,dict) or not provenance.get("source"): raise FederationError("provenance.source required")
@@ -230,6 +235,7 @@ class OracleStore:
         return [self._row(x) for x in self.db.execute("SELECT * FROM assertions WHERE namespace=? ORDER BY seq LIMIT ?",(namespace,limit)).fetchall()]
     def export_bundle(self, identity, target_peer, namespace, federation_id, after_seq=0, limit=250):
         if identity.peer_id != self.local_peer_id: raise FederationError("signing identity does not match this Oracle node")
+        self._require_local_peer_active()
         for member in (identity.peer_id, target_peer):
             row=self.db.execute("SELECT status FROM memberships WHERE federation_id=? AND peer_id=?",(federation_id,member)).fetchone()
             if not row or row["status"] != "active": raise FederationError("both peers must be active members of the federation")
