@@ -1,0 +1,75 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from prototypes.oracle_store.store import OracleAssertionStore
+from prototypes.oracle_store.authority import AuthorityError, OracleAuthorityRegistry
+
+
+class OracleAuthorityRegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "oracle.sqlite3"
+        self.store = OracleAssertionStore(self.path)
+        self.authority = OracleAuthorityRegistry(self.store, owner_principal_id="owner:local")
+
+    def tearDown(self):
+        self.store.close()
+        self.tmp.cleanup()
+
+    def grant(self, expires_at="2099-01-01T00:00:00Z"):
+        return self.authority.grant(
+            grant_id="grant-a", principal_id="peer:a", action="federation.import",
+            resource_type="namespace", resource_id="urn:ns:public",
+            issuer_id="owner:local", expires_at=expires_at,
+            authority_evidence=["owner approval fixture"], evidence=["test evidence"],
+        )
+
+    def test_owner_issues_schema_validated_persistent_grant_and_event(self):
+        record = self.grant()
+        self.assertEqual(record["status"], "active")
+        self.assertTrue(self.authority.authorize(
+            "peer:a", "federation.import", "namespace", "urn:ns:public",
+            now="2026-12-11T00:00:00Z",
+        ))
+        self.assertEqual(self.authority.recent_events(1)[0]["event_type"], "authority.granted")
+
+    def test_non_owner_cannot_issue_or_revoke(self):
+        with self.assertRaises(AuthorityError):
+            self.authority.grant(
+                grant_id="bad", principal_id="peer:a", action="federation.import",
+                resource_type="namespace", resource_id="urn:ns:public",
+                issuer_id="peer:a", expires_at="2099-01-01T00:00:00Z",
+                authority_evidence=["fake"], evidence=["fake"],
+            )
+        self.grant()
+        with self.assertRaises(AuthorityError):
+            self.authority.revoke("grant-a", issuer_id="peer:a", reason="unauthorized")
+
+    def test_expired_grant_denies(self):
+        self.grant(expires_at="2026-01-01T00:00:00Z")
+        self.assertFalse(self.authority.authorize(
+            "peer:a", "federation.import", "namespace", "urn:ns:public",
+            now="2026-12-11T00:00:00Z",
+        ))
+
+    def test_revocation_persists_and_is_audited(self):
+        self.grant()
+        revoked = self.authority.revoke("grant-a", issuer_id="owner:local", reason="scope withdrawn")
+        self.assertEqual(revoked["status"], "revoked")
+        self.assertTrue(revoked["revocation_ref"])
+        self.assertFalse(self.authority.authorize(
+            "peer:a", "federation.import", "namespace", "urn:ns:public",
+            now="2026-12-11T00:00:00Z",
+        ))
+        self.assertEqual(self.authority.recent_events(1)[0]["event_type"], "authority.revoked")
+
+    def test_event_history_is_append_only(self):
+        self.grant()
+        with self.assertRaises(Exception):
+            self.store.db.execute("DELETE FROM governance_events")
+            self.store.db.commit()
+
+
+if __name__ == "__main__":
+    unittest.main()
