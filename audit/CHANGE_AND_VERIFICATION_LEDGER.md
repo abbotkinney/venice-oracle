@@ -162,3 +162,9 @@ Use this ledger for consequential governance changes and verification milestones
 - **Current head:** f7c5fe2f7475981f914d2a2831541b8ed79d64b1 on PR #3.
 - **CI:** Actions runs 48704124795 (push) and 48704133014 (pull_request) both report failure before any job steps are exposed. Job step lists are empty, runner ID is 0, and job-log downloads return 404 through the connected GitHub interface. This is a runner/platform blocker of unknown cause, not a verified code-test failure and not a passing run.
 - **Merge status:** PR #3 remains open and unmerged. Do not merge until current-head jobs actually execute and pass and independent review is recorded.
+
+## 2026-12-11 — Current Oracle integration gate
+
+- **PR #3 head:** c8b8b3efaf36d83dd14f127b13d6887ec82858c7; PR is GitHub-mergeable against main, but is not merge-ready.
+- **Latest check:** Actions run 48704403451 on the current head failed with both jobs exposing no steps and no job logs. This remains a runner/platform blocker; source tests have not been executed by that run.
+- **Decision:** Do not merge until CI actually executes and passes on the current head and the required independent review is recorded.
