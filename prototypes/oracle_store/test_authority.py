@@ -30,7 +30,6 @@ class OracleAuthorityRegistryTests(unittest.TestCase):
         self.assertEqual(record["status"], "active")
         self.assertTrue(self.authority.authorize(
             "peer:a", "federation.import", "namespace", "urn:ns:public",
-            now="2026-12-11T23:59:00Z",
         ))
         self.assertEqual(self.authority.recent_events(1)[0]["event_type"], "authority.granted")
 
