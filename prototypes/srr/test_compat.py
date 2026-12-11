@@ -34,7 +34,7 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
             issuer_id="owner:local", expires_at="2099-01-01T00:00:00Z",
             authority_evidence=["synthetic local owner fixture"], evidence=["unit test grant"],
         )
-        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, max_query_limit=10)
+        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.store.add_assertion, max_query_limit=10)
 
     def tearDown(self):
         self.store.close()
@@ -82,7 +82,7 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
         self.assertEqual(historical[0]["lifecycle"], "revoked")
 
     def test_srr_writes_fail_closed_without_authority_registry(self):
-        unguarded = SrrCompatibilityAdapter(self.store)
+        unguarded = SrrCompatibilityAdapter(self.store, authority=self.authority)
         with self.assertRaises(SrrCompatibilityError):
             unguarded.add(self.assertion())
         with self.assertRaises(SrrCompatibilityError):
@@ -102,7 +102,7 @@ class CanonicalSrrAdapterTests(unittest.TestCase):
         self.store.close()
         self.store = OracleAssertionStore(self.path)
         self.authority = OracleAuthorityRegistry(self.store, owner_principal_id="owner:local")
-        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority)
+        self.srr = SrrCompatibilityAdapter(self.store, authority=self.authority, writer=self.store.add_assertion)
         self.assertEqual(len(self.srr.by_object(iri("urn:resource:radio"), namespace_id="urn:ns:a")), 1)
 
 
