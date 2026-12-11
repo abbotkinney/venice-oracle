@@ -40,12 +40,16 @@ set of locally owned namespaces. Remote trust is configured out-of-band by
 pinning peer ID, key ID, and public key. A self-signed descriptor is never
 trusted merely because it is self-signed.
 
-A bilateral federation agreement is represented operationally by each side's
-local trust configuration:
-- remote peer key pin;
-- namespaces the peer may publish to the local node;
-- namespaces in which the peer may propagate lifecycle revocation;
-- explicit revocation state for a peer key.
+A bilateral federation agreement is represented by each side's local
+operator-pinned trust record. The runtime persists the peer ID, key ID, public
+key, namespace publication scope, lifecycle-revocation scope and revocation
+state in Oracle's local SQLite database. Pin/revocation events are append-only.
+A constructor configuration cannot silently replace a persisted key or scope;
+a persisted revocation remains effective across restart. Key rotation, grant
+changes and trust restoration require a separately reviewed operator workflow.
+
+Each side independently configures what the other peer may publish to it. A
+local grant is not a global or reciprocal grant.
 
 The peer descriptor advertises identity, key, owned namespaces, and supported
 protocol versions. The receiving node uses its local allowlist as authority;
@@ -71,6 +75,14 @@ stale bundle. Peer synchronization freshness is observable; offline or stale
 peers may not know recent revocations and must not be represented as current.
 
 ## RP13E / CHIRP adapter boundary
+
+See [RP13E–Oracle Federation Adapter Contract 0.1](RP13E-CHIRP-ORACLE-FEDERATION-ADAPTER-CONTRACT-0.1.md).
+The current PR #23 CHIRP v2 control record does not yet define a generic
+application-payload kind for Oracle's signed assertion bundle. Challenge and
+acknowledgement semantics can align with CHIRP handshake request/response,
+but the opaque signed Oracle JSON payload still needs a documented R-LINK
+application-data carriage contract. The adapter is therefore specified but
+not implemented; no CHIRP kind is overloaded to mean assertion bundle.
 
 The federation runtime is transport-neutral and currently exchanges signed
 JSON bundles. The next transport adapter can frame the same canonical bundle
