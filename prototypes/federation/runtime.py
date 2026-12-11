@@ -339,7 +339,7 @@ class FederationNode:
                         (peer_id, "pinned", config["key_id"], "local-operator-config",
                          "initial out-of-band peer pin and namespace agreement", now),
                     )
-                        if config["revoked"]:
+                    if config["revoked"]:
                         self.store.db.execute(
                             "INSERT INTO federation_peer_events(peer_id,event_type,key_id,actor_ref,reason,occurred_at) VALUES(?,?,?,?,?,?)",
                             (peer_id, "revoked", config["key_id"], "local-operator-config",
