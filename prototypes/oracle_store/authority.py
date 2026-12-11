@@ -342,7 +342,7 @@ class OracleAuthorityRegistry:
             if row["status"] == "revoked" and row["revoked_at"] and event_time >= _instant(row["revoked_at"]):
                 return False
             return True
-        except (ValueError, TypeError, KeyError):
+        except Exception:
             return False
 
     def list_grants(self) -> list[dict[str, Any]]:
