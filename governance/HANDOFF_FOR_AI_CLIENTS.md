@@ -1,6 +1,6 @@
 # VENICE PROJECT — MASTER CONTEXT FOR AI CLIENTS
-Version 0.1.1 · 2026-12-09 · Active handoff
-Supersedes version 0.1.0 dated 2026-12-04.
+Version 0.1.2 · 2026-12-12 · Active handoff
+Supersedes version 0.1.1 dated 2026-12-09.
 
 ## Mission
 Build a local-first community communications and creative ecosystem around Venice Beach:
@@ -118,10 +118,16 @@ implement them. Once the project owner authorizes a task, an AI client may:
 8. Report exact commits, changed files, test results, and remaining limitations.
 
 ### Approval boundaries
-- Authorization to implement a task permits work on an isolated branch; it does not grant merge
-  or deployment authority.
-- AI clients must not merge their own pull requests. Merging follows the repository's designated
-  approval process and required independent review.
+- Authorization to implement a task permits work on an isolated branch; it does not by itself
+  grant merge or deployment authority.
+- **An AI client may merge a pull request when the project owner explicitly authorizes that exact
+  pull request to be merged.** A general instruction to implement, finish, or clean up work is not
+  merge authorization.
+- Before an owner-authorized merge, the AI must inspect the current PR head, required checks,
+  review state, mergeability, and changed files. Required checks and independent review remain
+  required unless the owner explicitly authorizes a specific exception for that PR.
+- Never merge a different PR, broaden the authorization to other branches, or treat one merge
+  authorization as standing permission for future merges.
 - Frozen protocol or compatibility changes require explicit authorization and compatibility
   evidence. Preserve existing compatibility requirements unless the owner authorizes a change.
 - Canonical Oracle record changes must follow `SYSTEM_OF_RECORD.md`; this data-approval rule does
