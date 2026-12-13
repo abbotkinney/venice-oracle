@@ -29,6 +29,7 @@ Venice Oracle is the cross-project governance, institutional-memory, registry, a
 - [Federation Foundation](groundwork/ORACLE_0.4_FEDERATION_FOUNDATION.md)
 - [Federation Runtime](prototypes/federation/README.md)
 - [Canonical Assertion Store](prototypes/oracle_store/README.md)
+- [Canonical SQLite Schema v1](prototypes/oracle_store/schema.sql)
 - [Persistent Authority Registry](prototypes/oracle_store/authority.py)
 - [Kernel SRR Compatibility Facade](prototypes/srr/README.md)
 - [Authority Grant Schema](schemas/authority-grant.schema.json)
