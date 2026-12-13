@@ -106,6 +106,28 @@ class OracleAssertionStoreTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self.store.append_lifecycle_event("urn:venice:assertion:a","recorded",reason="attempted reactivation")
 
+    def test_schema_is_versioned_and_reopen_is_idempotent(self):
+        self.assertEqual(self.store.db.execute("PRAGMA user_version").fetchone()[0], 1)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "oracle.sqlite3"
+            first = OracleAssertionStore(path)
+            first.add_assertion(envelope())
+            first.close()
+            second = OracleAssertionStore(path)
+            self.assertEqual(second.db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(second.get_assertion("urn:venice:assertion:a")["current_status"], "recorded")
+            second.close()
+
+    def test_newer_database_schema_fails_closed(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "future.sqlite3"
+            connection = sqlite3.connect(path)
+            connection.execute("PRAGMA user_version = 99")
+            connection.close()
+            with self.assertRaisesRegex(RuntimeError, "newer than supported"):
+                OracleAssertionStore(path)
+
     def test_file_persistence(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/"oracle.sqlite3"; db=OracleAssertionStore(path); db.add_assertion(envelope()); db.close()
