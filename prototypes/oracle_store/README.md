@@ -38,3 +38,8 @@ with OracleAssertionStore("./oracle.sqlite3") as store:
     store.add_assertion(assertion_envelope)  # local-only; no origin signature
     incoming = store.reverse_lookup({"term_type": "iri", "value": "urn:venice:service:audio"})
 ~~~
+
+
+## SQLite schema and migrations
+
+The complete versioned schema is maintained in [schema.sql](schema.sql). It owns assertion, lifecycle, authority-grant and governance-event tables, indexes, and immutability triggers. The Python store applies this schema transactionally and records its version in SQLite `PRAGMA user_version`. Existing version-0 databases are upgraded additively; a database with a newer unsupported schema version is rejected rather than silently downgraded. Back up the database before any future migration that changes existing columns or data.
