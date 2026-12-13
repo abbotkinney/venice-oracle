@@ -60,6 +60,7 @@ jobs:
           test -s dashboard/project-status.json
           test -s prototypes/federation/status.py
           test -s prototypes/oracle_store/authority.py
+          test -s prototypes/oracle_store/schema.sql
           test -s schemas/authority-grant.schema.json
           test -s schemas/governance-event.schema.json
           test -s governance/HANDOFF_FOR_AI_CLIENTS.md
