@@ -56,39 +56,32 @@ class OracleAssertionStore:
         if self.path != ":memory:":
             self.db.execute("PRAGMA journal_mode = WAL")
             self.db.execute("PRAGMA synchronous = FULL")
-        self._schema()
+        try:
+            self._schema()
+        except Exception:
+            self.db.close()
+            raise
 
     def close(self) -> None: self.db.close()
     def __enter__(self): return self
     def __exit__(self, *_): self.close()
 
     def _schema(self) -> None:
-        self.db.executescript("""
-        CREATE TABLE IF NOT EXISTS assertion_records (
-          assertion_id TEXT PRIMARY KEY, namespace_id TEXT NOT NULL, graph_id TEXT NOT NULL,
-          subject_key TEXT NOT NULL, predicate_key TEXT NOT NULL, object_key TEXT NOT NULL,
-          envelope_json TEXT NOT NULL, content_digest TEXT NOT NULL,
-          recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-        );
-        CREATE INDEX IF NOT EXISTS idx_assertion_subject ON assertion_records(namespace_id,graph_id,subject_key,predicate_key);
-        CREATE INDEX IF NOT EXISTS idx_assertion_object ON assertion_records(namespace_id,graph_id,object_key,predicate_key);
-        CREATE INDEX IF NOT EXISTS idx_assertion_predicate ON assertion_records(namespace_id,graph_id,predicate_key);
-        CREATE TABLE IF NOT EXISTS lifecycle_events (
-          event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-          assertion_id TEXT NOT NULL REFERENCES assertion_records(assertion_id),
-          event_type TEXT NOT NULL, status TEXT NOT NULL, event_json TEXT NOT NULL,
-          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-        );
-        CREATE INDEX IF NOT EXISTS idx_lifecycle_assertion ON lifecycle_events(assertion_id,event_id);
-        CREATE TRIGGER IF NOT EXISTS trg_assertions_no_update
-          BEFORE UPDATE ON assertion_records BEGIN SELECT RAISE(ABORT,'assertion records are immutable'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_assertions_no_delete
-          BEFORE DELETE ON assertion_records BEGIN SELECT RAISE(ABORT,'assertion records are immutable'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_lifecycle_no_update
-          BEFORE UPDATE ON lifecycle_events BEGIN SELECT RAISE(ABORT,'lifecycle events are append-only'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_lifecycle_no_delete
-          BEFORE DELETE ON lifecycle_events BEGIN SELECT RAISE(ABORT,'lifecycle events are append-only'); END;
-        """)
+        """Apply the checked-in, versioned SQLite schema transactionally."""
+        current = int(self.db.execute("PRAGMA user_version").fetchone()[0])
+        if current > 1:
+            raise RuntimeError(f"Oracle database schema {current} is newer than supported schema 1")
+        schema_path = Path(__file__).with_name("schema.sql")
+        script = schema_path.read_text(encoding="utf-8")
+        try:
+            self.db.executescript(script)
+        except Exception:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
+        applied = int(self.db.execute("PRAGMA user_version").fetchone()[0])
+        if applied != 1:
+            raise RuntimeError(f"Oracle schema migration did not set expected version 1 (got {applied})")
 
     @staticmethod
     def validate(envelope: Mapping[str, Any]) -> dict[str, Any]:
