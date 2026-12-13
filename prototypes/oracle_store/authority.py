@@ -51,43 +51,8 @@ class OracleAuthorityRegistry:
         root = Path(__file__).resolve().parents[2]
         self.grant_schema = json.loads((root / "schemas" / "authority-grant.schema.json").read_text(encoding="utf-8"))
         self.event_schema = json.loads((root / "schemas" / "governance-event.schema.json").read_text(encoding="utf-8"))
-        self.db.executescript("""
-        CREATE TABLE IF NOT EXISTS authority_grants (
-          grant_id TEXT PRIMARY KEY, principal_id TEXT NOT NULL, action TEXT NOT NULL,
-          resource_type TEXT NOT NULL, resource_id TEXT NOT NULL, issuer_id TEXT NOT NULL,
-          status TEXT NOT NULL CHECK(status IN ('active','revoked','expired')),
-          not_before TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL,
-          revoked_at TEXT, grant_json TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_authority_grant_match
-          ON authority_grants(principal_id,action,resource_type,resource_id,status);
-        CREATE TABLE IF NOT EXISTS governance_events (
-          seq INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
-          event_type TEXT NOT NULL, subject_id TEXT NOT NULL,
-          event_json TEXT NOT NULL, recorded_at TEXT NOT NULL
-        );
-        CREATE TRIGGER IF NOT EXISTS trg_governance_events_no_update
-          BEFORE UPDATE ON governance_events BEGIN SELECT RAISE(ABORT,'governance events are append-only'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_governance_events_no_delete
-          BEFORE DELETE ON governance_events BEGIN SELECT RAISE(ABORT,'governance events are append-only'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_authority_grants_no_delete
-          BEFORE DELETE ON authority_grants BEGIN SELECT RAISE(ABORT,'authority grants are retained as historical records'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_authority_grants_immutable_scope
-          BEFORE UPDATE ON authority_grants
-          WHEN NEW.grant_id != OLD.grant_id OR NEW.principal_id != OLD.principal_id
-            OR NEW.action != OLD.action OR NEW.resource_type != OLD.resource_type
-            OR NEW.resource_id != OLD.resource_id OR NEW.issuer_id != OLD.issuer_id
-            OR NEW.not_before != OLD.not_before OR NEW.expires_at != OLD.expires_at
-            OR NEW.created_at != OLD.created_at
-            OR (OLD.grant_json IS NOT NULL AND NEW.grant_json IS NOT NULL
-              AND json_remove(NEW.grant_json,'$.status','$.revocation_ref') != json_remove(OLD.grant_json,'$.status','$.revocation_ref'))
-          BEGIN SELECT RAISE(ABORT,'authority grant scope and issuer are immutable'); END;
-        CREATE TRIGGER IF NOT EXISTS trg_authority_grants_no_reactivation
-          BEFORE UPDATE ON authority_grants
-          WHEN OLD.status IN ('revoked','expired') AND NEW.status != OLD.status
-          BEGIN SELECT RAISE(ABORT,'revoked or expired authority grants cannot be reactivated'); END;
-        """)
-        self.db.commit()
+        # All tables, indexes and immutability triggers are installed by
+        # OracleAssertionStore from prototypes/oracle_store/schema.sql.
         self.expire_due()
 
     def _record_event(self, event_type: str, subject_id: str, *, actor: str,
