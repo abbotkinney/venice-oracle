@@ -198,3 +198,16 @@ Use this ledger for consequential governance changes and verification milestones
 - **Result:** All three jobs (`hosted-runner-allocation-probe`, `python-prototypes`, and `governance-files`) failed before any steps were allocated. Every job has `steps: null` and `logs_url: null`; the probe job log request returns 404 BlobNotFound.
 - **Interpretation:** This rules out the Oracle Python commands as the immediate cause of these failed runs. The minimal standard hosted-runner probe cannot start either. The remaining discriminator is the run-page startup annotation, which is not exposed by the connected job/log interface. Check that annotation for billing/spending-limit, repository Actions policy, or workflow authorization wording before changing source code.
 - **Status:** No tests ran. Do not merge PR #10 until the runner issue is resolved, the full test workflow executes successfully, and independent review is recorded.
+
+
+## 2026-12-13 — Oracle 0.4 canonical SQLite schema
+
+- **Record / project:** Venice Oracle — PR #10 federation foundation.
+- **Change type:** Implemented on `feat/oracle-0.4-federation-mainline`; review and hosted CI remain blocked.
+- **Commit range:** SQL schema and store updates begin at `6b95203270e3efd76dce1fed03b1b1d7df102b84`; branch reconciliation commit `4798737fdae8ccf315ac07bcf1fbc8bdec8c0288`.
+- **Files:** `prototypes/oracle_store/schema.sql`, `store.py`, `authority.py`, `test_oracle_store.py`, `README.md`, `.github/workflows/oracle-checks.yml`.
+- **Implemented:** Centralized assertion, lifecycle, authority-grant and governance-event DDL; version 1 recorded through SQLite `PRAGMA user_version`; transactional schema application; additive version-0 initialization; fail-closed rejection of future schema versions; authority DDL removed from runtime module initialization; tests added for version, reopen/idempotence and unsupported future versions.
+- **Validation performed:** Independently executed the checked-in schema DDL against SQLite in an isolated in-memory database; all four domain tables and version 1 were created. This is a schema smoke check, not the full Python test suite.
+- **CI status:** Latest workflow runs `49065436988` and `49065431378` failed before runner assignment; all jobs had no steps or logs. Full test suite remains unexecuted by GitHub Actions.
+- **Branch integration:** Main's handoff v0.1.2 commit was reconciled into the feature branch; compare now reports 182 commits ahead and 0 behind.
+- **Review / merge:** No independent review submission is recorded. PR #10 remains draft and unmerged. No merge or deployment is claimed.
