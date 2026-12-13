@@ -1,0 +1,3 @@
+# Ed25519 peer identity and signed federation messages
+cryptography>=44,<47
+jsonschema>=4.23,<5

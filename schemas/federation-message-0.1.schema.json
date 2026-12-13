@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://venice.oracle/schemas/federation-message-0.1.json",
+  "title": "Venice Oracle Federation Message",
+  "oneOf": [
+    { "$ref": "#/$defs/challenge" },
+    { "$ref": "#/$defs/challengeAck" },
+    { "$ref": "#/$defs/assertionBundle" }
+  ],
+  "$defs": {
+    "descriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["descriptor_version", "peer_id", "key_id", "public_key", "namespaces", "protocol_versions", "created_at", "signature"],
+      "properties": {
+        "descriptor_version": { "const": "oracle-peer/0.1" },
+        "peer_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "key_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "public_key": { "type": "string", "minLength": 40, "maxLength": 64 },
+        "namespaces": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "maxItems": 256 },
+        "protocol_versions": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "created_at": { "type": "integer", "minimum": 0 },
+        "signature": { "type": "string", "minLength": 80, "maxLength": 128 }
+      }
+    },
+    "signedBase": {
+      "type": "object",
+      "required": ["message_type", "protocol_version", "sender_id", "receiver_id", "nonce", "issued_at", "descriptor", "signature"],
+      "properties": {
+        "protocol_version": { "const": "oracle-federation/0.1" },
+        "sender_id": { "type": "string", "minLength": 1 },
+        "receiver_id": { "type": "string", "minLength": 1 },
+        "nonce": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "issued_at": { "type": "integer", "minimum": 0 },
+        "descriptor": { "$ref": "#/$defs/descriptor" },
+        "signature": { "type": "string", "minLength": 80, "maxLength": 128 }
+      }
+    },
+    "challenge": {
+      "allOf": [
+        { "$ref": "#/$defs/signedBase" },
+        { "properties": { "message_type": { "const": "challenge" } } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "challengeAck": {
+      "allOf": [
+        { "$ref": "#/$defs/signedBase" },
+        { "properties": { "message_type": { "const": "challenge_ack" } } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "assertionBundle": {
+      "allOf": [
+        { "$ref": "#/$defs/signedBase" },
+        {
+          "properties": {
+            "message_type": { "const": "assertion_bundle" },
+            "records": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["envelope", "current_status", "lifecycle_history"],
+                "properties": {
+                  "envelope": { "type": "object" },
+                  "current_status": { "enum": ["recorded", "disputed", "superseded", "revoked", "expired", "rejected"] },
+                  "lifecycle_history": { "type": "array", "maxItems": 1000, "items": { "type": "object" } }
+                }
+              }
+            }
+          },
+          "required": ["records"]
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}
