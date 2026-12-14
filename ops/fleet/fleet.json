@@ -1,0 +1,141 @@
+{
+  "owner": "abbotkinney",
+  "version": "0.1.0",
+  "defaults": {
+    "max_open_prs": 3,
+    "stale_days": 3,
+    "fail_lookback_hours": 48,
+    "ai_fix_daily_cap": 3
+  },
+  "repos": [
+    {
+      "name": "rp13e",
+      "role": "protocol-profile",
+      "visibility": "public",
+      "gate": "ruleset",
+      "checks": [
+        "build-esp32s3"
+      ],
+      "notes": "RP-13E profile docs, registry, vectors. Spec-side of the protocol."
+    },
+    {
+      "name": "RP13",
+      "role": "protocol-reference",
+      "visibility": "public",
+      "gate": "ruleset",
+      "checks": [
+        "reverse-pointer-roundtrip"
+      ],
+      "notes": "Reference codec, anchors, LoRa bridge, browser viewer."
+    },
+    {
+      "name": "oscar-resolve",
+      "role": "resolver",
+      "visibility": "public",
+      "gate": "ruleset",
+      "checks": [
+        "test"
+      ],
+      "notes": "Policy-gated reference resolver. OK / DEFER / REFUSE."
+    },
+    {
+      "name": "canoe-browser",
+      "role": "client",
+      "visibility": "public",
+      "gate": "ruleset",
+      "checks": [
+        "android-build"
+      ],
+      "notes": "Offline-first browser product boundary and prototype."
+    },
+    {
+      "name": "lweb",
+      "role": "client",
+      "visibility": "public",
+      "gate": "advisory",
+      "checks": [
+        "LWeb Python CI",
+        "Independent review gate"
+      ],
+      "notes": "LWeb Python CI and independent review gate active; source landed since inventory."
+    },
+    {
+      "name": "venice-oracle",
+      "role": "governance",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [
+        "python-prototypes",
+        "governance-files"
+      ],
+      "notes": "Cross-project registry, decision log, audit ledger. Not a runtime dependency."
+    },
+    {
+      "name": "Phonecian-bridge",
+      "role": "mesh",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [
+        "Rust CI",
+        "Phonecian Supervisor"
+      ],
+      "notes": "Human-facing coordination layer for the machine network. Spec + simulation."
+    },
+    {
+      "name": "Phonecian-mirror-lab",
+      "role": "mesh-lab",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [
+        "Rust CI"
+      ],
+      "notes": "Five-node isolation lab: Mother, Father, Alpha, Beta, Sigma."
+    },
+    {
+      "name": "chirp-bridge",
+      "role": "mesh",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [
+        "Genesis Android"
+      ],
+      "notes": "Multi-band mesh terminal; Rust daemon, SQLite registry, static PWA."
+    },
+    {
+      "name": "Ftw",
+      "role": "product",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [
+        "FTW checks"
+      ],
+      "notes": "Central FTW Ring workspace: Android camera, core, Cloudflare backend."
+    },
+    {
+      "name": "venice-bridge",
+      "role": "product",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [],
+      "notes": "Kotlin opportunistic connectivity engine (FTW Ring module 7)."
+    },
+    {
+      "name": "FTW-ring",
+      "role": "spec",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [],
+      "notes": "Docs only: connect and ring."
+    },
+    {
+      "name": "kernal",
+      "role": "experimental-kernel",
+      "visibility": "private",
+      "gate": "advisory",
+      "checks": [
+        "Rust CI"
+      ],
+      "notes": "LICENSE only. Machine Learning label. Needs a decision: build or archive."
+    }
+  ]
+}
