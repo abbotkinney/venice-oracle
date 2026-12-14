@@ -25,6 +25,10 @@ Venice Oracle is the cross-project governance, shared institutional-memory, regi
 ## Operating model
 Project repositories remain authoritative for their own code. Designated protocol repositories remain authoritative for protocol specifications. Oracle indexes and governs cross-project records; it is not a required runtime dependency for local Venice network services.
 
+## Regional network planning
+
+- [Regional node capacity, R13 Tiles, role demand, monthly growth, and beacon-response funnel](planning/REGIONAL-NODE-CAPACITY-AND-RESPONSE-V0.1.md)
+
 ## Scope
 This repository contains governance documentation, registries, and an experimental local Web4 R6 mapping prototype. The prototype is a dependency-free test harness; it is not a production policy service, cryptographic verifier, capability issuer, database, API, dashboard, agent runner, external MCP connection, or deployed integration.
 
